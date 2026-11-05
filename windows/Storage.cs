@@ -2,6 +2,54 @@ using System.Text;
 namespace LanMessenger;
 public sealed partial class PeerEngine
 {
+    // Durable mutations have one serialized owner. While its snapshot is written,
+    // readers see the state from before that mutation; tentative changes are never
+    // exposed to another thread and then retracted after a failed write.
+    readonly object writerGate=new();
+    StoreState? writerBefore;
+    int writerDepth;
+    sealed record StoreState(string Id,string Name,Dictionary<string,Peer> Peers,List<Message> Messages,
+        Dictionary<string,Group> Groups,HashSet<string> Hidden,HashSet<string> Forgotten,
+        Dictionary<string,string> PendingLeaves,Dictionary<string,HashSet<string>> Departed,
+        Dictionary<string,Dictionary<string,int>> Acked,HashSet<string> Handoff,
+        Dictionary<string,VoiceDraft> Drafts,Dictionary<string,(string Fingerprint,int Mask)> Grants);
+    StoreState CaptureState(bool copy)=>new(Id,Name,
+        copy?new(peers):peers,copy?new(messages):messages,copy?new(groups):groups,
+        copy?new(hidden):hidden,copy?new(forgotten):forgotten,copy?new(pendingLeaves):pendingLeaves,
+        copy?departedHistory.ToDictionary(x=>x.Key,x=>new HashSet<string>(x.Value)):departedHistory,
+        copy?memberAcked.ToDictionary(x=>x.Key,x=>new Dictionary<string,int>(x.Value)):memberAcked,
+        copy?new(pendingOwnershipHandoff):pendingOwnershipHandoff,copy?new(voiceDrafts):voiceDrafts,
+        copy?new(trustedCallGrants):trustedCallGrants);
+    void ApplyState(StoreState s)
+    {
+        Id=s.Id;Name=s.Name;peers=s.Peers;messages=s.Messages;groups=s.Groups;hidden=s.Hidden;
+        forgotten=s.Forgotten;pendingLeaves=s.PendingLeaves;departedHistory=s.Departed;
+        memberAcked=s.Acked;pendingOwnershipHandoff=s.Handoff;voiceDrafts=s.Drafts;trustedCallGrants=s.Grants;
+    }
+    IDisposable WriteState(bool captureBefore=true)=>new StateWrite(this,captureBefore);
+    sealed class StateWrite:IDisposable
+    {
+        readonly PeerEngine owner;
+        public StateWrite(PeerEngine owner,bool captureBefore)
+        {
+            this.owner=owner;
+            // Never wait for a writer while holding the reader gate: that would
+            // reverse the writer->reader lock order when the writer publishes.
+            if(Monitor.IsEntered(owner.gate)&&!Monitor.IsEntered(owner.writerGate))
+                throw new InvalidOperationException("State writes must start outside the reader gate.");
+            Monitor.Enter(owner.writerGate);
+            try{
+                Monitor.Enter(owner.gate);
+                try{if(owner.writerDepth==0&&captureBefore)owner.writerBefore=owner.CaptureState(true);owner.writerDepth++;}
+                catch{Monitor.Exit(owner.gate);throw;}
+            }catch{Monitor.Exit(owner.writerGate);throw;}
+        }
+        public void Dispose()
+        {
+            if(--owner.writerDepth==0)owner.writerBefore=null;
+            Monitor.Exit(owner.gate);Monitor.Exit(owner.writerGate);
+        }
+    }
     void Load(string source)
     {
         var stored=File.ReadAllBytes(source);if(stored.AsSpan().StartsWith(StorageMagic))stored=protector.Unprotect(stored[StorageMagic.Length..]);
@@ -54,7 +102,32 @@ public sealed partial class PeerEngine
     }
     void Save()
     {
-        lock(gate){var text=new StringBuilder($"LMSTORE4\t{Id}\t{Enc(Name)}\n");
+        using(WriteState()){
+            if(writerBefore==null)throw new InvalidOperationException("A non-durable state scope cannot save.");
+            var candidate=CaptureState(false);
+            var snapshot=CaptureState(true);
+            ApplyState(writerBefore!);
+            int depth=0;
+            while(Monitor.IsEntered(gate)){Monitor.Exit(gate);depth++;}
+            bool saved=false;
+            try{WriteSnapshot(snapshot);saved=true;}
+            finally{
+                for(int i=0;i<depth;i++)Monitor.Enter(gate);
+                // Restore the original collection instances before the existing
+                // caller's rollback handler runs (some handlers hold local aliases).
+                ApplyState(candidate);InvalidateMessagePages();
+                if(saved)writerBefore=snapshot;
+            }
+        }
+    }
+    void WriteSnapshot(StoreState snapshot)
+    {
+        var Id=snapshot.Id;var Name=snapshot.Name;var peers=snapshot.Peers;var messages=snapshot.Messages;
+        var groups=snapshot.Groups;var hidden=snapshot.Hidden;var forgotten=snapshot.Forgotten;
+        var pendingLeaves=snapshot.PendingLeaves;var departedHistory=snapshot.Departed;
+        var memberAcked=snapshot.Acked;var pendingOwnershipHandoff=snapshot.Handoff;
+        var voiceDrafts=snapshot.Drafts;var trustedCallGrants=snapshot.Grants;
+        var text=new StringBuilder($"LMSTORE4\t{Id}\t{Enc(Name)}\n");
         foreach(var p in peers.Values)text.Append($"P\t{p.Id}\t{Enc(p.Name)}\t{p.Host}\t{p.Port}\t{p.Fingerprint}\t{p.Verified}\t{p.PublicKey}\t{p.SentAvatarHash}\t{p.ReceivedAvatarHash}\n");
         foreach(var m in messages)text.Append($"M\t{m.Id}\t{m.From}\t{m.To}\t{m.Time}\t{Enc(m.Text)}\t{m.Status}\t1\t{m.GroupId}\t{Enc(m.FileName)}\t{m.FileSize}\t{m.FileHash}\t{m.Signature}\t{(m.TtlEligible?"1":"0")}\n");
         foreach(var g in groups.Values)text.Append($"G\t{g.Id}\t{g.Owner}\t{Enc(g.Name)}\t{string.Join(",",g.Members)}\t{g.MembersVersion}\n");
@@ -68,6 +141,6 @@ public sealed partial class PeerEngine
         text.Append("END\n");
         using(var stream=new FileStream(file+".tmp",FileMode.Create,FileAccess.Write,FileShare.None)){stream.Write(StorageMagic);stream.Write(protector.Protect(Encoding.UTF8.GetBytes(text.ToString())));stream.Flush(true);}
         if(File.Exists(file))File.Move(file,file+".bak",true);
-        try{File.Move(file+".tmp",file,true);}catch{if(File.Exists(file+".bak"))File.Move(file+".bak",file,true);throw;}}
+        try{File.Move(file+".tmp",file,true);}catch{if(File.Exists(file+".bak"))File.Move(file+".bak",file,true);throw;}
     }
 }

@@ -29,9 +29,9 @@ not the healthy audio connection. FrameSink callbacks must never retain frames o
 perform controller/socket work. Camera state/revision UI notifications await A07.
 
 Fresh compile before final review: 49 production Java sources passed, output
-`D:\LAN-Messenger\outputs\.build\video-feasibility\android-a06-530c5ddb2d6d4fb591d63fb31537c3ad`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\android-a06-530c5ddb2d6d4fb591d63fb31537c3ad`.
 Final 49-source production compile and D8 (minimum API 26) passed at
-`D:\LAN-Messenger\outputs\.build\video-feasibility\a06-final-caf78a663ea94363832f2566d8578477`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\a06-final-caf78a663ea94363832f2566d8578477`.
 Final classes.dex SHA-256:
 `5cab5e6b66483f422cd97963abf5562120f1364f728c5e05f4777802f864a82c`.
 Only production sources and pinned SDK classes are in that DEX; no test class.
@@ -42,7 +42,7 @@ Boundary checks exercise failed initialization cleanup across 20 lifetimes,
 generation rejection, duplicate/capped sinks, camera-free binding, stale calls,
 idempotent shutdown and sanitized SDP callback failures. git diff --check passed.
 The frozen plan SHA-256 remains unchanged.
-Full runner active at outputs/.build/video-feasibility/a06-regression, session
+Full runner active at output/.build/video-feasibility/a06-regression, session
 22253 during this checkpoint. Do not start a competing regression until it ends.
 
 Latest full-run observation: microphone checks 20/0 and transfer/resume suites

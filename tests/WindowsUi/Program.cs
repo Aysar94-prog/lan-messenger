@@ -299,11 +299,22 @@ class Check
     if(form.Visible)throw new Exception("Close during recording did not hide to tray as usual");
     if(RecordingDraftId()!=null)throw new Exception("Closing the window (hide-to-tray) did not force-stop the active recording");
     Console.WriteLine("PASS: closing the window to the tray force-stops an active recording");
+    // Stop clears the draft id before its asynchronous writer/device cleanup finishes.
+    // Wait for that real lifecycle boundary before opening another native recorder.
+    await Wait(()=>!(bool)Field("recordingStopping"),"tray recording cleanup completes before starting another capture");
     Call("RestoreWindow",second.Id);Call("Render");
     ((Button)Field("recordVoice")).PerformClick();
     if(RecordingDraftId()==null)throw new Exception("Recording did not start (Offline-transition scenario)");
     await Task.Delay(500);
+    using var offlineChoice=new System.Windows.Forms.Timer{Interval=50};
+    offlineChoice.Tick+=(_,_)=>{
+      var choice=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f!=form&&f.Text=="Go offline");
+      var button=choice==null?null:AllControls(choice).OfType<Button>().FirstOrDefault(b=>b.Text=="Offline (everything)");
+      if(button!=null){offlineChoice.Stop();button.PerformClick();}
+    };
+    offlineChoice.Start();
     ((Button)Field("connection")).PerformClick();
+    if(offlineChoice.Enabled)throw new Exception("The Offline choice dialog was not exercised");
     if(engine.Running||engine.NetworkState!="Offline"||((Button)Field("connection")).Text!="Go online"||((ToolStripMenuItem)Field("trayConnection")).Text!="Go online"||File.ReadAllText((string)Field("preferencePath")).Trim()!="Offline")throw new Exception("Offline UI control or preference failed");
     await Task.Delay(1500); // the 1 s timer.Tick drives TickVoiceRecording, not the Offline click itself.
     if(RecordingDraftId()!=null)throw new Exception("Going Offline did not force-stop the active recording");

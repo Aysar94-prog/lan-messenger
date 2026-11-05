@@ -1,5 +1,8 @@
-# LAN Messenger — Android 2.2.6 / Windows 2.2.0
+# LAN Messenger — Android 3.1 / Windows 3.1
 
+Current local releases are **Android 3.1** (versionCode 108) and **Windows 3.1** (self-contained x64 portable). Both include the completed performance improvements. Packages, release notes and SHA256SUMS-3.1.txt are in sibling outputs. See RELEASE-NOTES-3.1.md and PROJECT_STATUS.md for verification and acceptance limits.
+
+## Historical release notes
 Current releases are **Android 2.2.1** (versionCode 28) and **Windows 2.1.0**. The platforms release independently; see [PROJECT_STATUS.md](PROJECT_STATUS.md) for the actual per-feature comparison. Android 2.2.1 APK automated verification passed, but device acceptance remains pending. Android 2.2's headline addition is Voice Messages (Phase 1, in source — platform-local only, not yet interoperability-tested with the Windows side); see [PROJECT_STATUS.md](PROJECT_STATUS.md)'s Feature comparison for the current state on both platforms. 2.2.1 is a same-day fix for a real bug found via device testing of 2.2.0: the voice Send/Save button could lay out off-screen with no way to scroll to it.
 
 2.0.0's headline change: **group membership is no longer fixed after creation.** A group's member list is now a live roster — the owner can add a verified contact to an existing group at any time (not just re-invite a departed member). Every membership change propagates to every active member as a versioned snapshot, so a device that was offline through several changes catches up in one step rather than replaying each one. Any growth of a group (a direct add or a re-invite) requires every member who would end up in it to answer a **fresh** capability check at that exact moment — a past success is never trusted as durable, since a device could have been downgraded, reinstalled, or restored from a backup since. Leaving a group is never gated by this. A group that has never had its membership changed keeps talking to old, not-yet-updated builds exactly as before; only a group that has actually been mutated requires every device in *that* group to be current.
@@ -20,7 +23,7 @@ Windows 0.8.8 fixed fragmented image/card repainting during scrolling and conver
 
 0.8.7: ordinary and Fast downloads ask where to save, write directly there, and open on click after completion. Fast file bytes use plaintext TCP; authenticated TLS still authorizes the transfer. Normal file bytes use TLS. Both save one plaintext copy at your chosen destination. Update both endpoints. Ordinary inline photos still appear automatically. Partial downloads resume at 256 KiB boundaries; clearing chat preserves your saved file.
 
-Local project layout: this `source` folder is the Git repository; release files and build/test history are in the sibling `outputs` folder. The Android signing key is kept privately in `source/.private/development.keystore` and is excluded from Git and source archives.
+Local project layout: `D:\Projects AI\LAN-Messenger\source` is the Git repository and the only folder synced to GitHub. Local build/release/test output is in `D:\Projects AI\LAN-Messenger\outputs`; local tools, configuration and the Android signing key are in `D:\Projects AI\LAN-Messenger\tools`. The key stays at `tools/private/development.keystore` to preserve upgrade signing and is never synced. See the root `README-FOLDERS.md` for the folder map. Tracked scripts and pinned vendor inputs under `source` are source and sync with Git.
 
 Android 0.8.4 speeds up conversation opening by showing the newest 10 messages first and loading older messages on upward scroll. It caches decoded image thumbnails in memory, avoids decoding non-image attachments, and shows text messages after local save while network delivery continues in the background. This release has not been timed on a physical Android device yet.
 
@@ -70,7 +73,7 @@ Android keeps Send visible next to scrollable attachment actions. Unknown-size o
 
 ## Install and update
 
-Android: install LanMessenger-2.2.6.apk on both phones over the existing app signed by the original development key. Do not uninstall if you want to preserve data. Prior APKs (2.2.5 down to 2.1.1) are preserved in outputs/. Verify the APK against `outputs/SHA256SUMS-Android-2.2.6.txt` before installing.
+Android: install LanMessenger-2.2.6.apk on both phones over the existing app signed by the original development key. Do not uninstall if you want to preserve data. Prior APKs (2.2.5 down to 2.1.1) are preserved in output/. Verify the APK against `output/SHA256SUMS-Android-2.2.6.txt` before installing.
 
 Windows: Exit through the tray menu, extract LanMessenger-Windows-2.2.0.zip and run LanMessenger.exe with its companion files. Requires .NET Desktop Runtime 9.
 

@@ -53,7 +53,7 @@ record after each phase and before stopping if account usage approaches its limi
 - `.ai-planner/sessions/20261002-223910-bd586a/planning/plan-v007.md`
 - SHA-256: `4ea7877d6643b5c89246b075d7a301d73b38bea28f644303383fa42f7ca0efbf`
 - One shared `master` branch at `D:\LAN-Messenger\source`; outputs under
-  `D:\LAN-Messenger\outputs`. Local commits only. Preserve unrelated untracked
+  `D:\Projects AI\LAN-Messenger\output`. Local commits only. Preserve unrelated untracked
   `.ai-planner` records; do not edit other plans or the frozen plan.
 - Current task is Android. Windows WT01 evidence is an external dependency for
   Both A02b. No production video media starts before A02b passes.
@@ -107,12 +107,12 @@ pairing, audible audio quality, physical-camera or packaged production acceptanc
 | H264 constrained baseline re-offer | 58/58 | `b6c10fe079d54d58839fb835a5d1d28d-loopback.json` |
 | Final test APK VP8 re-offer smoke | 61/62 | `83583b749ab64c33b2a7d4e59b39bf67-loopback.json` |
 
-All files are under `D:\LAN-Messenger\outputs\.build\video-feasibility\evidence`.
+All files are under `D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\evidence`.
 H264 actually negotiated `profile-level-id=42e01f;packetization-mode=1` with
 level-asymmetry-allowed=1. No codec/upgrade choice is frozen by these results.
 
 Latest test APK:
-`D:\LAN-Messenger\outputs\.build\video-feasibility\android-c37503bf2401465ba1938ae9a64b2d46\VideoFeasibility.apk`
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\android-c37503bf2401465ba1938ae9a64b2d46\VideoFeasibility.apk`
 SHA-256 `67bf2d236189002f13669e770afdfa7a968b7fa9397f8314046aac5fa6692092`.
 Earlier prototype APKs remain in separate build folders; the first one was faulty
 and is superseded. The initial test manifest lacked ACCESS_NETWORK_STATE, causing
@@ -152,7 +152,7 @@ failures and next steps here before approaching the limit.
 
 - Android production: all 44 Java sources compile against android-34 + cached AAR;
   D8 produces production DEX. Test harness/draft classes are absent from the
-  production jar. Output: `outputs/.build/video-feasibility/production-compile`.
+  production jar. Output: `output/.build/video-feasibility/production-compile`.
   No signed production APK/candidate or version bump was made (A13 is not reached).
 - Voice-call `CallCheck`: 408 passed, 0 failed.
 - Draft video checks: 43 passed, 0 failed; A03 permission checks: 18 passed, 0 failed.
@@ -175,7 +175,7 @@ failures and next steps here before approaching the limit.
   terminated (Windows CIM Terminate returned 0); the UI runner is incomplete and
   exited 1. Recording/lifecycle UI checks must be rerun with a working Windows mic.
   This is not a full-suite pass.
-- Regression output root: `outputs/.build/video-feasibility/production-regression`.
+- Regression output root: `output/.build/video-feasibility/production-regression`.
 - Test endpoint received explicit Stop and was force-stopped after verification;
   no test process remains. Camera app-op has no capture access entry: these trials
   used generated video, even though the test app has camera permission available.

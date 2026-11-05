@@ -29,7 +29,7 @@ Handoff completed approximately 09:32 Asia/Jerusalem. User requested to reconnec
 192.168.1.12 for actual incoming-session acceptance. The service retains Automatic startup and
 the original installed path, so Windows restart may bring the old backend back. No installed
 release/version change was made; candidate still reports 1.3.0+75. Diagnostic transcript:
-`D:\LAN-Messenger\outputs\SubnetDesk-helper-cm\checks\stop-old-backend.log`.
+`D:\Projects AI\LAN-Messenger\outputs\SubnetDesk-helper-cm\checks\stop-old-backend.log`.
 
 Scope status: the user explicitly authorized execution on 2026-10-07 and then specified a
 TeamViewer-style foldable dock at the bottom of the Windows desktop, containing chat. SubnetDesk
@@ -159,7 +159,7 @@ Additional verification: complete Flutter suite 53/53 pass; full Flutter analysi
 errors with 315 upstream style/deprecation/unused warnings/information. Generated bridge completed.
 2026-10-08: full Rust (flutter,software-update,hwcodec,vram), Flutter Windows Release and auxiliary
 DLL builds all exit 0. Candidate CLI --version exits 0 and reports 1.3.0 using isolated data.
-Candidate folder: `D:\LAN-Messenger\outputs\SubnetDesk-helper-cm\Windows-x64-v1.3.0-cm-dock`.
+Candidate folder: `D:\Projects AI\LAN-Messenger\outputs\SubnetDesk-helper-cm\Windows-x64-v1.3.0-cm-dock`.
 The original installed SubnetDesk service is Running/Auto at
 `C:\Program Files\SubnetDesk\SubnetDesk.exe --service`; inspected only, not stopped/replaced.
 It can still launch the old/headless CM, so merely opening the candidate does not test the patched

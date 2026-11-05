@@ -1,3 +1,99 @@
+2026-10-21 18:04 +03:00 Codex — RELEASE3.1 BOTH COMPLETE, local packages ready.
+Windows3.1 self-contained x64 ZIP64,900,706 bytes; Android3.1/code108 universal APK23,192,648 bytes, original signer confirmed. Source snapshot186,333,057 bytes. Outputs: ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, RELEASE-NOTES-3.1.md and SHA256SUMS-3.1.txt.
+Builds and release gates PASS: Windows exact final assembly UI exit0, summary/storage and published folder2/2; folder suite44/44; Android source/API/80000 scheduling; metadata/signatures/all4ABIs; bundled runtime/native inventory; every ZIP entry hash/CRC and source private/build exclusions. Package verification windows288/source454 entries, status passed. One existing Windows CS1998 warning.
+Final DLL86d00c0ccdf839ef1abb5f19f1131e01de07c19a81693055fc84b5955987a6a1. Earlier full project suite and physical/emulator performance evidence remain applicable; 3.1 changes only version metadata/docs. No new production install, paired real call or clean-VM acceptance; original apps/data/key and previous release files preserved. No owned process, commit or push.
+Release manifest ../outputs/.build/release-3.1/release-manifest.json; logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. No work pending. Reproduction/environment commands in following checkpoint and PLAN-RELEASE-3.1.md; archive snapshot precedes this final postlude only. Exact source application inputs are captured in release-manifest.json.
+
+2026-10-21 18:03 +03:00 Codex — RELEASE3.1 Both verified; archive integrity gate IN PROGRESS.
+Current local releases: Windows3.1 self-contained x64/.NET9.0.9; Android3.1/code108 universal original signer. Application version/About metadata updated; no new feature or protocol/store change beyond completed performance work.
+Builds PASS (Windows existing CS1998 warning). Source Folder44/44, exact final published folder2/2 (65540 ZIP64 entries), summaries/pages/storage failure/recovery/interruption/ACK and complete UI PASS. Android full-source Java/API/pages/80000 coalescing checks PASS. Final UI exit0/DLL86d00c0c in ../outputs/.build/release-3.1/ui-final/process.json. Prior full-suite/phone+emulator acceptance remains applicable to unchanged app logic; no new3.1 production install/paired call/clean-VM acceptance.
+Archive/checksum command: python -X utf8 '../outputs/.build/release-3.1/package-release.py' from source. Outputs ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, SHA256SUMS-3.1.txt, RELEASE-NOTES-3.1.md. Result ../outputs/.build/release-3.1/release-manifest.json and logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021/package-verification.json.
+Environment PS7/SDK9.0.305/JDK17.0.14, Android SDK D:/BuildCache/android-sdk, Gradle home D:/BuildCache/gradle-user-home; build logs contain exact publish/Android validation results. Reproduce Android: ./android/build.ps1 -SdkRoot D:/BuildCache/android-sdk -VersionName 3.1 -VersionCode 108 -BuildRoot ../outputs/.build/release-3.1/android (existing APK refuses overwrite). Windows: dotnet publish windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/LanMessenger-3.1-Windows.
+No owned process remains. Old packages/installed apps/data/key/branch/remotes retained; no commit/push. Source ZIP captures this checkpoint just before archive result postlude. Plan PLAN-RELEASE-3.1.md; details RELEASE-NOTES-3.1.md. Older entries are historical.
+
+2026-10-21 18:00 +03:00 Codex — RELEASE3.1 Both builds VERIFIED; packaging IN PROGRESS.
+Windows self-contained9.0.9 publish PASS (one existing CS1998 warning); Android universal3.1/code108 signed APK PASS, original3.0.9 certificate matches. Folder44/44, exact published Windows summary/storage, Android full-source/API/80000 scheduling checks PASS. Exact published Windows UI running; process/owned PID in ../outputs/.build/release-3.1/ui/process.json.
+Application logic hashes unchanged from final successful full suite; release changes metadata/docs only.
+Next: inspect UI exit, verify ZIP/source/checksums and finish release notes. Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. Plan PLAN-RELEASE-3.1.md.
+
+2026-10-21 17:57 +03:00 Codex — RELEASE3.1 Both IN PROGRESS.
+Authorized local release; metadata3.1/Android108 set, original signer retained.
+Plan PLAN-RELEASE-3.1.md. Builds/tests/packaging pending; no production installation/push.
+Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021; staging ../outputs/.build/release-3.1.
+
+2026-10-21 16:52 Asia/Jerusalem Codex — PERFORMANCE EXECUTION CLOSED, VERIFIED.
+P02 summaries/P05 bounded pages, P02a coalesced event rendering with lifecycle ownership,
+1-second clocks/5-second fallback and P04 bounded background previews implemented.
+Universal full-source/DEX/APK/signature build PASS; focused Java/API/scheduler checks PASS;
+shared full project suite exit0. Phone+API36 emulator49-image/corrupt/switch/memory/bounds
+and complete worker traces PASS. Native record/playback and synthetic call UI PASS;
+real destroy/observer/worker/late-callback test PASS on emulator. A paused-phone attempt
+is invalid evidence and remains failed; native physical foreground runs passed unlocked.
+Phone100k cold open355->41ms/warm236->7ms p50; main idle wakeups120->54/129->53 over32.5s
+screens with complete scheduler coverage.50-image95th frame3400ms(one)->105ms(31);
+allocations363->253MB; native/PSS sampled peaks rose modestly, no OOM. Short whole-device
+battery counters do not establish lifetime improvement. Final normal-harness physical
+File/Fast8MiB each direction4/4 SHA256 PASS. No format/wire/quota/codec/version/release/
+production install/commit/push change. P03b migration deferred, P08 not triggered.
+Test packages removed; original app/data retained. Emulator and owned tests stopped.
+Current report/commands/source hashes: PROJECT_STATUS.md, PLAN-PERFORMANCE.md and test
+README. Older entries below are historical; no in-scope work remains pending.
+
+2026-10-21 16:28 Asia/Jerusalem Codex — approved Android performance implementation and acceptance VERIFIED.
+P02 summaries/P05 bounded pages, P02a coalesced lifecycle-owned render requests and
+1-second media clocks/5-second fallback, P04 bounded worker previews implemented.
+Full source/APK/DEX/signature build + focused Java/scheduler/API checks PASS; full
+shared project suite PASS16:05. Phone+API36 emulator49-preview/corrupt/switch/memory
+and complete worker traces PASS. Native recording/playback clocks and synthetic call
+UI states PASS; real destroy/observer/worker/late-render cleanup PASS on API36 emulator.
+Phone100k cold-open355.503->41.088ms/warm235.698->7.026ms p50; main idle wakeups
+120->54 people,129->53 chat over32.5s windows with complete scheduler trace coverage.
+Physical50-image p95frame3400ms(one frame)->105ms(31 frames); allocation363->253MB;
+peak native/PSS rose modestly during asynchronous rendering, no OOM. Battery samples
+are too short/coarse for a lifetime claim. Final unprofiled File/Fast8MiB both
+ways4/4 SHA256 PASS. No wire/quota/codec/format/release/version change or production
+install. Test packages pending cleanup; original app/data retained. Shared checkpoint:
+PROJECT_STATUS.md; exact evidence/limits in PLAN-PERFORMANCE.md and test README.
+
+2026-10-21 14:03 Asia/Jerusalem Codex — performance source changes VERIFIED, acceptance gaps explicit.
+P02 summaries/P05 bounded recent pages; P02a coalesced event rendering +5-second fallback/
+1-second clocks; P04 single worker/16-job thumbnail queue and stale-screen protection.
+Full source/DEX/APK/signature build PASS; Both10-state page/summary + rollback checks
+and80000-notification scheduler PASS. Physical SM-S908E/API36 + read-only API36 emulator
+49 previews/corrupt image/switch/queue/memory-pressure/lifecycle10000 notifications PASS;
+complete non-overflowing thread probes show attachment read/decode on lan-thumbnails only.
+Phone100k chat warm render258->7.5ms, people-list100k/100 contacts311->14ms p50;
+idle full renders12->3/12s, clocks retain12 ticks. Missed-event name update5113ms,
+durable synthetic arrival visible/read77.873ms, simulated service rebind PASS.
+Physical File/Fast8MiB both directions4 SHA256 PASS. Native call/recording/playback,
+OS service-death, battery/wakeup/allocation/peak-native-memory acceptance remain open.
+Final shared full suite stopped at reproduced baseline Windows recording UI stall;
+not a full-suite pass. No storage/ACK/wire/quota/buffer/concurrency policy change.
+Task-owned emulator stopped and isolated phone test apps uninstalled; original installed
+net.lanmsg.chat/data retained. Production3.0.9/code107 retained; no release/commit/push.
+See PLAN-PERFORMANCE.md final evidence and PROJECT_STATUS.md exact environment/resume.
+
+2026-10-21 Asia/Jerusalem Codex — approved performance plan Android execution.
+Implemented P02 single-pass derived conversation summaries, P02a nonblocking/coalesced
+engine render notifications with lifecycle ownership/generation cleanup and5-second
+fallback, P04 one thumbnail worker/16-job queue with stale-screen rejection and
+retained16MiB LRU. One-second call/recording/playback clocks/binding retries retained.
+Call observer identity and transfer-progress callback cleanup covered by lifecycle audit.
+Full Android source+DEX+APK build/signature verification PASS; original signing key kept.
+New binaries are isolated test artifacts, not a release or production-phone update.
+Desktop JVM10-state summary and80000-notification scheduler checks PASS. Physical
+SM-S908E/API36 isolated package net.lanmsg.chat.performance:100k render310.643ms
+baseline ->13.961ms final p50, p95=327.139 ->35.403ms.49 valid previews/corrupt image,
+rapid switch/queue bound/memory-pressure callback and10000 notification/pause/resume/
+callback ownership checks PASS. Complete final image trace awaiting parser session55485;
+v2 overflow trace is not complete evidence. API36 emulator baseline captured; final
+emulator check pending. Physical call/media freshness and battery acceptance not claimed.
+Initial shared full suite FAILED group departure stress; final rerun85286 in progress.
+No storage/protocol/quota/transport change; existing normal phone package/data untouched.
+Repro/limits tests/Performance/README.md; task statuses PLAN-PERFORMANCE.md;
+logs D:\BuildCache\logs\LAN-Messenger\performance-20261021; outputs sibling
+outputs\.build\performance-20261021. Current production Android3.0.9/code107 retained.
+
 2026-10-17 21:39 Asia/Jerusalem Codex: Send folder requested; PLAN-SEND-FOLDER.md
 prepared with SF-01..SF-08 (Both proposed), dependencies, acceptance and testing.
 Proposed folder-as-ZIP via ordinary encrypted file attachment; retains root/nested
@@ -34,7 +130,7 @@ gate1363 entries PASS/no signing material. Existing sender wire unchanged, no An
 receiver-default parity; Windows defaultON/persistent choice compiled and native tests
 passed. Original2075/installed2084/data/mic not changed this turn. Paired actual85 manual
 Accept/Deny/wait/code/saved reconnect/chat/buzzer/voice tests still pending. Both final
-release1.3.7 deliverables/checksums/release+acceptance notes in outputs/SubnetDesk-helper-cm.
+release1.3.7 deliverables/checksums/release+acceptance notes in output/SubnetDesk-helper-cm.
 
 2026-10-09 Android85 build/staging gates COMPLETE: native7m06s/APK565.6s,
 versionName1.3.7/internal2085/helperpackage/signature43e19ba2...57c52/no-camera/16KB/
@@ -133,7 +229,7 @@ f678dbd rebuilt1m16s/signature matched/isolated helper.test installed and PASS. 
 APK unchanged by test-only driver fix. Paired native JNI save/restart/forget/new-IP/trust/
 code/manual/chat/ring acceptance still pending; no all-features acceptance claim. APK
 41F6876C...5F2F414F, Android sourceA769DCA0...B95ABA0/private gate1352 entries PASS;
-release82 notes/full SHA256SUMS in outputs/SubnetDesk-helper-cm. No LAN Messenger changes.
+release82 notes/full SHA256SUMS in output/SubnetDesk-helper-cm. No LAN Messenger changes.
 
 2026-10-08 separate SubnetDesk helper82: final ARM64 native4m18s, APK390.2s PASS; signed
 com.zibochen.subnetdesk.helper1.3.4/code2082 with preserved43e19ba2...47057c52 signer,
@@ -153,9 +249,9 @@ trusted", rings through to this phone while it is in "Messages only", and the us
 Final build: `android/build.ps1 -VersionName 3.0.9 -VersionCode 107` (no suffix — this is the real
 release artifact, not a test candidate), all four ABIs, original development signer unchanged
 (SHA-256 `7f4a0794…8d4161`), matching Windows' 3.0.9 by explicit user request. Output
-`outputs/LanMessenger-3.0.9.apk`, 23,188,552 bytes (manifest
-`outputs/SHA256SUMS-Android-3.0.9.txt`). The `-messages-only-test` 3.0.6/3.0.7/3.0.8 candidates
-from this session's device troubleshooting are superseded and removed from `outputs/`. Not
+`output/LanMessenger-3.0.9.apk`, 23,188,552 bytes (manifest
+`output/SHA256SUMS-Android-3.0.9.txt`). The `-messages-only-test` 3.0.6/3.0.7/3.0.8 candidates
+from this session's device troubleshooting are superseded and removed from `output/`. Not
 installed over the test phone's 3.0.8 by this session (that phone already carries the fix, tested
 there before this version bump); no other device install, release notes, or push.
 
@@ -195,7 +291,7 @@ caller be told why. Going online directly from full Offline always resets to ful
 exception, same as before. `android/build.ps1`'s real pipeline ran against this source: WebRTC AAR
 integration, `javac`/D8 compile, and APK packaging (native libs for all four ABIs) all completed
 with no compile errors; the run only stopped at its last step, zipalign, because it refuses to
-overwrite the already-existing `outputs/LanMessenger-3.0.0.apk` from a prior session — a build-
+overwrite the already-existing `output/LanMessenger-3.0.0.apk` from a prior session — a build-
 script safety guard, not a build or test failure, and this session did not pick a new version/
 suffix to push past it since no package/release was requested. Not signed or installed this
 session; see `windows/STATUS.md` for the matching Windows change (built and `tests/run.ps1`-tested
@@ -210,8 +306,8 @@ A first attempt used the script's default `-VersionCode 99`, which silently prod
 Android refused to install over the already-installed 3.0.5/code104 ("App not installed") because
 99 is a lower versionCode than what was already on the phone — Android blocks that as a downgrade
 regardless of matching signer. Rebuilt at code105 (one past the last-known installed candidate)
-to fix it. Output `outputs/LanMessenger-3.0.7-messages-only-test.apk`, 23,188,552 bytes
-(manifest `outputs/SHA256SUMS-Android-3.0.7-messages-only-test.txt`). Installed via `adb install -r`
+to fix it. Output `output/LanMessenger-3.0.7-messages-only-test.apk`, 23,188,552 bytes
+(manifest `output/SHA256SUMS-Android-3.0.7-messages-only-test.txt`). Installed via `adb install -r`
 onto the reachable test phone (SM-S908E, 192.168.1.51) after a manual sideload attempt failed with
 "package appears invalid" (a corrupted transfer, not an APK defect — `adb install` confirmed the
 same APK installs and verifies cleanly). UI-automation pass over the installed app confirmed the
@@ -231,8 +327,8 @@ existed, with no knowledge of the trusted-call exception onInvite now applies. F
 the same trusted mask (`session.regularCall ? 0 : engine.trustedCallMask(session.peerId)`) there
 too and only declining when it's zero, mirroring `onInvite` exactly. Windows has no equivalent
 duplicate gate in `AcceptAsync` — confirmed by reading it — so this bug was Android-only.
-Rebuilt/reinstalled as `3.0.8-messages-only-test`/code106 (`outputs/LanMessenger-3.0.8-messages-only-test.apk`,
-manifest `outputs/SHA256SUMS-Android-3.0.8-messages-only-test.txt`), same original signer,
+Rebuilt/reinstalled as `3.0.8-messages-only-test`/code106 (`output/LanMessenger-3.0.8-messages-only-test.apk`,
+manifest `output/SHA256SUMS-Android-3.0.8-messages-only-test.txt`), same original signer,
 installed via `adb install -r` over 3.0.7 on the same test phone. Awaiting the user's retest to
 confirm the trusted contact now actually rings through.
 
@@ -315,8 +411,8 @@ No Android app changes/build/signing/install performed for this request; LAN Mes
 2026-10-06 user-requested test-candidate package 3.0.5/code104, packaging the frame-validator fix
 below: `android/build.ps1 -VersionName 3.0.5 -VersionCode 104`, all four ABIs. Original signer
 confirmed unchanged (SHA-256 `7f4a0794…8d4161`) — upgrade-safe over 3.0.4 and earlier. Output
-`outputs/LanMessenger-3.0.5.apk`, SHA-256 `d63460e9…a6ba6ad5f` (manifest
-`outputs/SHA256SUMS-Android-3.0.5.txt`). Not installed on a device by this session.
+`output/LanMessenger-3.0.5.apk`, SHA-256 `d63460e9…a6ba6ad5f` (manifest
+`output/SHA256SUMS-Android-3.0.5.txt`). Not installed on a device by this session.
 
 2026-10-06 trusted/regular call frame-validator fix (source + shared test fixtures, not packaged
 yet): the user's "Call normally" choice failed with "Refusing to send an invalid call frame" —
@@ -333,8 +429,8 @@ expected on both sides. Not yet packaged.
 2026-10-06 user-requested test-candidate package 3.0.4/code103, packaging the trusted/regular
 prompt bugfix below: `android/build.ps1 -VersionName 3.0.4 -VersionCode 103`, all four ABIs.
 Original signer confirmed unchanged (SHA-256 `7f4a0794…8d4161`) — upgrade-safe over
-3.0.3/3.0.2/3.0.1/3.0.0. Output `outputs/LanMessenger-3.0.4.apk`, SHA-256 `8b8e9456…271838fc55`
-(manifest `outputs/SHA256SUMS-Android-3.0.4.txt`). Not installed on a device by this session.
+3.0.3/3.0.2/3.0.1/3.0.0. Output `output/LanMessenger-3.0.4.apk`, SHA-256 `8b8e9456…271838fc55`
+(manifest `output/SHA256SUMS-Android-3.0.4.txt`). Not installed on a device by this session.
 
 2026-10-06 trusted/regular prompt bugfix (source only, not packaged yet): the 3.0.3 prompt never
 appeared because `startCallTo()` checked `PeerEngine.trustedCallMask(peerId)`, which records
@@ -350,8 +446,8 @@ the call direct, no prompt").
 2026-10-06 user-requested test-candidate package 3.0.3/code102, packaging the per-call
 trusted/regular choice below: `android/build.ps1 -VersionName 3.0.3 -VersionCode 102`, all four
 ABIs. Original signer confirmed unchanged (SHA-256 `7f4a0794…8d4161`) — upgrade-safe over
-3.0.2/3.0.1/3.0.0. Output `outputs/LanMessenger-3.0.3.apk`, SHA-256 `30c492be…4196190d` (manifest
-`outputs/SHA256SUMS-Android-3.0.3.txt`). Not installed on a device by this session; this is the
+3.0.2/3.0.1/3.0.0. Output `output/LanMessenger-3.0.3.apk`, SHA-256 `30c492be…4196190d` (manifest
+`output/SHA256SUMS-Android-3.0.3.txt`). Not installed on a device by this session; this is the
 feature that most needs a real paired call before acceptance (auto-answer suppression and
 recipient-control suppression are both local reasoning, unverified end to end).
 
@@ -375,8 +471,8 @@ need a real paired call, both directions, both dialog choices, before this is ac
 2026-10-06 user-requested test-candidate package 3.0.2/code101, packaging the call-controls
 redesign below: `android/build.ps1 -VersionName 3.0.2 -VersionCode 101`, all four ABIs. Original
 signer confirmed unchanged (SHA-256 `7f4a0794…8d4161`) — upgrade-safe over 3.0.1/3.0.0. Output
-`outputs/LanMessenger-3.0.2.apk`, SHA-256 `e0359687…7c45f02` (manifest
-`outputs/SHA256SUMS-Android-3.0.2.txt`). Not installed on a device by this session.
+`output/LanMessenger-3.0.2.apk`, SHA-256 `e0359687…7c45f02` (manifest
+`output/SHA256SUMS-Android-3.0.2.txt`). Not installed on a device by this session.
 
 2026-10-06 call-controls follow-up (source only, not packaged yet): `CallView.java`'s
 `videoControls()` was rewritten after real-use feedback that the control row's long text buttons
@@ -395,8 +491,8 @@ built into a signed candidate or device-tested.
 below (fullscreen call video, Direct connections refresh, navy/blue restyle): `android/build.ps1
 -VersionName 3.0.1 -VersionCode 100`, all four ABIs. Original signer confirmed byte-identical to
 3.0.0 via `keytool -printcert` (SHA-256 `7f4a0794…8d4161`) and `apksigner verify` (v2/v3, one
-signer) — upgrade-safe over the installed 3.0.0. Output `outputs/LanMessenger-3.0.1.apk`,
-23,184,456 bytes, SHA-256 `9ffb1131…5fa0399` (manifest `outputs/SHA256SUMS-Android-3.0.1.txt`).
+signer) — upgrade-safe over the installed 3.0.0. Output `output/LanMessenger-3.0.1.apk`,
+23,184,456 bytes, SHA-256 `9ffb1131…5fa0399` (manifest `output/SHA256SUMS-Android-3.0.1.txt`).
 Not installed on a device by this session; no physical acceptance claim for the new features —
 that's on the user to try.
 
@@ -446,7 +542,7 @@ hangup was received cleanly. No camera started; audio listening/video acceptance
 ## 2026-10-06 Windows-interoperability dev candidate installed (not a release)
 
 Observed USB SM-A075F `R8YY80A8VLB` carried 2.2.69/code96. Built and installed original-key ARM64
-`D:/LAN-Messenger/outputs/LanMessenger-2.2.71-wvc-completion-dev.apk` with versionCode98 using
+`D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.71-wvc-completion-dev.apk` with versionCode98 using
 `adb install -r`; installed version confirmed and firstInstallTime remained 2026-10-04 12:42:49.
 Signer SHA-256 remains `7f4a07943d01da1266e4f2d3ce757165c9619c9a4ef74e741c58f8eee08d4161`.
 This candidate includes the already-committed mirrored SAVP validator fix; no Android source was
@@ -485,7 +581,7 @@ push. Physical Windows↔Android call acceptance is still outstanding and nothin
 
 The user accepted the 2.2.69 installed candidate as stable and explicitly authorized final
 release packaging with one documented limitation, without a camera-behaviour change. Final
-all-ABI APK: `D:\LAN-Messenger\outputs\LanMessenger-2.2.70.apk`, 23,184,456 bytes, SHA-256
+all-ABI APK: `D:\Projects AI\LAN-Messenger\outputs\LanMessenger-2.2.70.apk`, 23,184,456 bytes, SHA-256
 `c405937d61d6a398492210b33d4774788777cfd43ce7d767841e3d7a32783a88`. Package metadata is
 `net.lanmsg.chat`, versionName `2.2.70`, versionCode `97`, minSdk 26, targetSdk 34. The APK
 contains arm64-v8a, armeabi-v7a, x86 and x86_64 WebRTC libraries. APK Signature Scheme v2/v3
@@ -624,7 +720,7 @@ NOT a final release. Historical checkpoints below are superseded where conflicti
 
 LATEST TRUSTED VIDEO/SPEAKER TEST CANDIDATE: 2.2.46/code73 ARM64 is built,
 signed with the original certificate, and USB-upgraded without changing the
-first-install time as `outputs/LanMessenger-2.2.46-trusted-dev.apk` (SHA-256
+first-install time as `output/LanMessenger-2.2.46-trusted-dev.apk` (SHA-256
 `9bbfbc54f7a0911cee72a397c767d31db649ab17804012f58a87ba4a7e405a06`). An
 authenticated verified peer may now be granted automatic video-upgrade acceptance
 and remote speaker routing separately. Automatic camera capture remains gated on
@@ -637,7 +733,7 @@ remote front/rear camera switching is not implemented and this is not a final
 Android release.
 
 LATEST TRUSTED-CALL/ICON SOURCE CANDIDATE: 2.2.45/code72 ARM64 built and signed
-with the original certificate as `outputs/LanMessenger-2.2.45-trusted-dev.apk`
+with the original certificate as `output/LanMessenger-2.2.45-trusted-dev.apk`
 (SHA-256 `e801f62792e3916900cf27c61da880b8842596541a0bb82a5595d12cdd8bb07a`).
 The supplied artwork is packaged as adaptive and legacy launcher icons. Verified
 contacts have a certificate-bound **Trusted call access** setting; the implemented
@@ -892,7 +988,7 @@ reaching the manifest, and an aapt quirk that rejects a `-M` file not named exac
 `AndroidManifest.xml`. See `state/handoff-A04-device.md`.
 
 `tests/CallCheck.java` passes **142/142**; 37 production files compile clean against the AAR. The
-device APK is `outputs/LanMessenger-2.2.7.apk` (versionCode 34), installed over 2.2.6 / 33. **No
+device APK is `output/LanMessenger-2.2.7.apk` (versionCode 34), installed over 2.2.6 / 33. **No
 real two-party call has been made** — a loopback proves the media stack but not the LAN signalling
 path, and the Windows peer does not exist yet. Audio was never listened to, and A07 route
 application, A05 arbitration under a live call, and runtime microphone foreground-service
@@ -939,7 +1035,7 @@ dead channel never tripped the liveness check. And `onInvite` never validated th
 non-UUID would create a session whose own frames the peer's parser rejects, so such a call could only
 ever expire.
 
-`tests/CallCheck.java` passes **229/229** (was 142). **Release is `outputs/LanMessenger-2.2.9.apk`**
+`tests/CallCheck.java` passes **229/229** (was 142). **Release is `output/LanMessenger-2.2.9.apk`**
 (versionCode 36), 6,283,697 bytes, SHA-256 `2f8a12ad…b15a517d`, signed and verified (v2 + v3) and
 installed over 2.2.8 (which confirms the same signing key). Release notes and
 `SHA256SUMS-Android-2.2.9.txt` written. Verified on
@@ -961,7 +1057,7 @@ Also fixed while releasing: the About screen read its version from a hardcoded l
 stale (it showed 2.2.6 in a 2.2.8 build). It now reads `versionName` from the installed package, so
 the manifest is the only place a version is declared and the two cannot drift.
 
-Note: `outputs/LanMessenger-2.2.6.apk` was destroyed by an earlier build; `build-voice.ps1` now
+Note: `output/LanMessenger-2.2.6.apk` was destroyed by an earlier build; `build-voice.ps1` now
 refuses to overwrite a release artifact, which is why the release numbers stepped 2.2.6 → 2.2.7 →
 2.2.8 → 2.2.9 rather than being rebuilt in place. `2.2.6-voice-dev.apk` survives as the voice build
 of that version. **2.2.6 was not rebuilt**; 2.2.9 supersedes it.
@@ -982,9 +1078,9 @@ Play/Pause, seek bar, Save) instead of a generic file entry — `MainActivity.ja
 no longer excludes `mine` messages from `VoiceCard.addVoiceCard`; this reverses the earlier
 Phase-1 design decision documented in `VoiceCard.java`'s A07 comment and mirrored on Windows in
 `ChatWindowVoiceCard.cs`'s W07 comment, per explicit user feedback that it should match WhatsApp
-instead. `outputs/LanMessenger-2.2.2.apk` (131,415 bytes), SHA-256
+instead. `output/LanMessenger-2.2.2.apk` (131,415 bytes), SHA-256
 `36f066f30d906bf13b65bdd98c42606a1af33d5619823b894241346f5e221fe5` (manifest:
-`outputs/SHA256SUMS-Android-2.2.2.txt`). Signed with the original development key — confirmed
+`output/SHA256SUMS-Android-2.2.2.txt`). Signed with the original development key — confirmed
 byte-identical signer certificate (`keytool -printcert`, SHA-256
 `7F:4A:07:94:3D:01:DA:12:66:E4:F2:D3:CE:75:71:65:C9:61:9C:9A:4E:F7:4E:74:1C:58:F8:EE:E0:8D:41:61`)
 to 2.2.1/2.2.0/2.1.1, so an existing install upgrades cleanly without uninstalling. `apksigner
@@ -1231,7 +1327,7 @@ the mechanism and the fix, but it has not been exercised on hardware.
 - Real-device acceptance is pending for destination chooser, file opening, camera, background behavior, and Wi-Fi throughput.
 - Voice Messages (Phase 1): `VoiceMessages.java` (transport-independent PCM/WAV/marker/seek core), `VoiceDrafts.java` (draft registry + `sendVoiceDraft`, static methods on `PeerEngine`), `VoiceRecorder.java`/`VoicePlayer.java` (`AudioRecord`/`AudioTrack` adapters), `VoiceUi.java` (own-draft record/send UI), `VoiceCard.java` (receiver cards), `VoicePlayback.java` (shared one-active-player controller), `TransferManager.java` (`queueAutomaticMedia`, the renamed/extended scheduler). Tests: `tests/VoiceMessagesCheck.java` (AT01), `tests/voice_drafts_android.py` (AT02), `tests/voice_scheduler_android.py` + `tests/VoiceSchedulerCheck.java` (AT04, partial), `tests/voice_architecture_check.py` (AT06). Progress tracker: [PLAN-VOICE-MESSAGES-ANDROID.md](../PLAN-VOICE-MESSAGES-ANDROID.md).
 - UI/cache: `src/net/lanmsg/chat/MainActivity.java` (`showMembers()`'s sync status, `confirmDeleteConversation`'s Leave-group wording and its `showTransferOwnershipPicker`, the Hide-groups filter and the "Leaving…"/"Leaving — waiting for…" rendering in `render()`). Side menu: `PeopleListView.java` (`readHideGroups`/`setHideGroups`). SAF/service: `MessengerService.java`. Direct transfer: `DirectFileTransfer.java`, `DownloadDestination.java`. Legacy encrypted path: `ResumableTransfer.java`, `ResumeStore.java`. Upload tiers: `DailyUploadPolicy.java`. Groups (live membership, `CAPS`, `addMember`, migration, `memberAckedVersion`, ownership transfer): `GroupSync.java`/`PeerEngine.java`.
-- Current Android package: `D:/LAN-Messenger/outputs/LanMessenger-2.1.1.apk`; install over the existing app without uninstalling, after checking `outputs/SHA256SUMS-Android-2.1.1.txt`. The 2.1.0 APK is the prior package, retained for reference; test outputs: `D:/LAN-Messenger/outputs/.build/release-tests-087`.
+- Current Android package: `D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.1.1.apk`; install over the existing app without uninstalling, after checking `output/SHA256SUMS-Android-2.1.1.txt`. The 2.1.0 APK is the prior package, retained for reference; test outputs: `D:/Projects AI/LAN-Messenger/outputs/.build/release-tests-087`.
 - Last Android code commit: `7d9d99c`; the people side menu, delete-conversation/delete-app-data, forget-notice/group-re-invite, the 2.0.0 group-membership foundation + (later removed) join-request layer, the 2.0.1 join-request removal + Leave-group relabel, and the 2.1.0 group ownership-transfer feature committed locally on `master`, not pushed.
 
 ### People side menu and offline filter: implementation, automated verification, device acceptance
@@ -1471,8 +1567,8 @@ history reads as "SM-A075F called you · 0:03"). Real javac compile (0 errors) a
 built, signed and verified (v2+v3, original signing key continuity confirmed via
 `apksigner verify --print-certs`). Installed on both physical devices over their existing
 installs (no uninstall needed); both relaunched cleanly with no crash, both back Online and
-mutually Verified. `outputs/LanMessenger-2.2.42.apk`,
-`outputs/SHA256SUMS-Android-2.2.42.txt`.
+mutually Verified. `output/LanMessenger-2.2.42.apk`,
+`output/SHA256SUMS-Android-2.2.42.txt`.
 
 ## Compose row: Messenger-style icons, camera photo+video, gallery photo+video (2026-10-02)
 
@@ -1583,7 +1679,7 @@ both devices, and a real text message sent from the reinstalled device arrived a
 **Delivered** on the other — confirming the actual release artifacts work end-to-end, not just the
 dev builds used during feature development.
 
-`outputs/LanMessenger-2.2.41.apk` is the current release; `outputs/SHA256SUMS-Android-2.2.41.txt`
+`output/LanMessenger-2.2.41.apk` is the current release; `output/SHA256SUMS-Android-2.2.41.txt`
 has its hash. 2.2.40 (pre-fix) is superseded and was not device-tested before 2.2.41 replaced it.
 
 **Fifth gap (same day): the fullscreen double-tap view opened like a photo, not a video.**

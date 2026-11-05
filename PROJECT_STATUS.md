@@ -1,3 +1,266 @@
+2026-10-21 18:04 +03:00 Codex — RELEASE3.1 BOTH COMPLETE, local packages ready.
+Windows3.1 self-contained x64 ZIP64,900,706 bytes; Android3.1/code108 universal APK23,192,648 bytes, original signer confirmed. Source snapshot186,333,057 bytes. Outputs: ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, RELEASE-NOTES-3.1.md and SHA256SUMS-3.1.txt.
+Builds and release gates PASS: Windows exact final assembly UI exit0, summary/storage and published folder2/2; folder suite44/44; Android source/API/80000 scheduling; metadata/signatures/all4ABIs; bundled runtime/native inventory; every ZIP entry hash/CRC and source private/build exclusions. Package verification windows288/source454 entries, status passed. One existing Windows CS1998 warning.
+Final DLL86d00c0ccdf839ef1abb5f19f1131e01de07c19a81693055fc84b5955987a6a1. Earlier full project suite and physical/emulator performance evidence remain applicable; 3.1 changes only version metadata/docs. No new production install, paired real call or clean-VM acceptance; original apps/data/key and previous release files preserved. No owned process, commit or push.
+Release manifest ../outputs/.build/release-3.1/release-manifest.json; logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. No work pending. Reproduction/environment commands in following checkpoint and PLAN-RELEASE-3.1.md; archive snapshot precedes this final postlude only. Exact source application inputs are captured in release-manifest.json.
+
+2026-10-21 18:03 +03:00 Codex — RELEASE3.1 Both verified; archive integrity gate IN PROGRESS.
+Current local releases: Windows3.1 self-contained x64/.NET9.0.9; Android3.1/code108 universal original signer. Application version/About metadata updated; no new feature or protocol/store change beyond completed performance work.
+Builds PASS (Windows existing CS1998 warning). Source Folder44/44, exact final published folder2/2 (65540 ZIP64 entries), summaries/pages/storage failure/recovery/interruption/ACK and complete UI PASS. Android full-source Java/API/pages/80000 coalescing checks PASS. Final UI exit0/DLL86d00c0c in ../outputs/.build/release-3.1/ui-final/process.json. Prior full-suite/phone+emulator acceptance remains applicable to unchanged app logic; no new3.1 production install/paired call/clean-VM acceptance.
+Archive/checksum command: python -X utf8 '../outputs/.build/release-3.1/package-release.py' from source. Outputs ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, SHA256SUMS-3.1.txt, RELEASE-NOTES-3.1.md. Result ../outputs/.build/release-3.1/release-manifest.json and logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021/package-verification.json.
+Environment PS7/SDK9.0.305/JDK17.0.14, Android SDK D:/BuildCache/android-sdk, Gradle home D:/BuildCache/gradle-user-home; build logs contain exact publish/Android validation results. Reproduce Android: ./android/build.ps1 -SdkRoot D:/BuildCache/android-sdk -VersionName 3.1 -VersionCode 108 -BuildRoot ../outputs/.build/release-3.1/android (existing APK refuses overwrite). Windows: dotnet publish windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/LanMessenger-3.1-Windows.
+No owned process remains. Old packages/installed apps/data/key/branch/remotes retained; no commit/push. Source ZIP captures this checkpoint just before archive result postlude. Plan PLAN-RELEASE-3.1.md; details RELEASE-NOTES-3.1.md. Older entries are historical.
+
+2026-10-21 18:00 +03:00 Codex — RELEASE3.1 Both builds VERIFIED; packaging IN PROGRESS.
+Windows self-contained9.0.9 publish PASS (one existing CS1998 warning); Android universal3.1/code108 signed APK PASS, original3.0.9 certificate matches. Folder44/44, exact published Windows summary/storage, Android full-source/API/80000 scheduling checks PASS. Exact published Windows UI running; process/owned PID in ../outputs/.build/release-3.1/ui/process.json.
+Application logic hashes unchanged from final successful full suite; release changes metadata/docs only.
+Next: inspect UI exit, verify ZIP/source/checksums and finish release notes. Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. Plan PLAN-RELEASE-3.1.md.
+
+2026-10-21 17:57 +03:00 Codex — RELEASE3.1 Both IN PROGRESS.
+Authorized local release; metadata3.1/Android108 set, original signer retained.
+Plan PLAN-RELEASE-3.1.md. Builds/tests/packaging pending; no production installation/push.
+Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021; staging ../outputs/.build/release-3.1.
+
+2026-10-21 16:52 Asia/Jerusalem Codex — FROZEN PERFORMANCE PLAN EXECUTION CLOSED.
+Both platforms: P02 summaries/P05 bounded recent pages. Windows: P03a serialized
+snapshot writer, committed-reader view, rollback alias preservation and cold page
+scans outside the reader gate. Android: P02a coalesced lifecycle-owned rendering,
+1-second media clocks/5-second fallback; P04 bounded background attachment previews.
+FULL PROJECT SUITE PASS: final-complete-tests/process.json, exit0,15:51–16:05;
+Windows UI complete, CallUi11/11, interop/group/ownership/transfer/resume/policy/Offline.
+Final Windows Release build PASS (windows-complete-build.log); universal Android
+javac/DEX/APK/signature build PASS (android-complete-build.log). Both focused API/
+page/rollback checks,80000 notifications and expanded Windows storage ordering,
+fault/recovery/process-interruption/no-premature-ACK checks PASS.
+Physical SM-S908E/API36 + read-only API36 emulator: images/corrupt input/switch/
+bounds/memory pressure and complete worker traces PASS. Native record/playback clocks
+and synthetic call UI PASS. Real Activity finish/destroy/observer/worker/late callback
+check PASS on emulator; phone lifecycle attempt while paused is invalid, not a pass.
+Final normal-harness physical Wi-Fi File/Fast8MiB both directions4/4 hashes PASS.
+Final FolderSend44/44 PASS; exact10k/65,540-file ZIPs plus32MiB media passed File/Fast
+four transfers with first-payload timings and byte hashes. Stage/RAM/disk evidence:
+folder-stages-isolated.log, folder-wire-final.log, folder-payload-final-stages.log.
+Windows100k warm render443->28ms p50; phone cold355->41ms/warm236->7ms.100k traffic
+reader wait p95 86.879->0.001ms; after-GC managed live memory30.109->29.049MB.
+Phone main idle wakeups120->54 people/129->53 chat with complete scheduler coverage.
+Memory peaks/short battery samples/frame-count limitations are explicit in the report;
+no universal memory-neutral or battery-life improvement claim. Image95th3400ms(one
+frame)->105ms(31 frames); UI read/decode removed, some layout jank remains.
+P03b migration deliberately deferred by approved rollback gate; P08 not triggered.
+LMSTORE4/wire/security/quota/native codec/app versions/branch/remotes unchanged.
+No production install/release/commit/push. Existing signing key retained. Source tree
+is still the only Git sync boundary; generated diagnostic copies/artifacts are outside it.
+No task-owned test/emulator process remains. Isolated phone packages removed; original
+net.lanmsg.chat/app data and user adb connection retained; shared compiler/adb retained.
+Final source/artifact hashes: ../outputs/.build/performance-20261021/source-state-final.json.
+Approved parent plan hash16ccb531819c98d724507d896b363d744f370c43863a9628c373973079cfa2cd
+reverified. Branch codex/lan-messenger-clean, HEAD4820d90; unrelated dirty work preserved.
+Environment: PowerShell7/.NET9.0.305; JDK17.0.14 at C:/Program Files (x86)/Android/openjdk/
+jdk-17.0.14; SDK D:/BuildCache/android-sdk; Gradle home D:/BuildCache/gradle-user-home;
+existing NuGet ../outputs/.build/nuget. Logs D:/BuildCache/logs/LAN-Messenger/performance-20261021.
+Artifact ../outputs/LanMessenger-3.0.9-perf-complete.apk is a test build, not installed.
+No remaining in-scope action. Reproduction commands/limits: tests/Performance/README.md;
+execution decisions/evidence: PLAN-PERFORMANCE.md. Future journal/downgrade work requires
+its separate approved project and actual3.0.11 rollback tests. Entries below are history.
+
+2026-10-21 16:28 Asia/Jerusalem Codex — final performance closure IN PROGRESS.
+Approved frozen plan executed on Both platforms. FULL PROJECT SUITE PASS, exit0,
+final-complete-tests/process.json (15:51–16:05); includes interop, groups/ownership,
+transfer/resume/policy, Offline, Windows UI and WindowsCallUi11/11. The obsolete
+Offline chooser assumption in WindowsUi is fixed; no recording application fix.
+P02/P02a/P03a/P04/P05 implemented; no LMSTORE4/wire/transport/quota/version change.
+Windows serializes durable writers, serves committed read state during snapshot I/O,
+restores original aliases for rollback, and computes cold pages outside the reader gate.
+Expanded storage failure/ordering/recovery/process-interruption/ACK tests PASS.
+Comparable100k traffic reader wait p95 86.879->0.001ms; MarkRead161.782->113.714ms.
+Windows100k warm render443.401->28.141ms p50 (original baseline to final); managed
+live memory after GC30.109->29.049MB. Timing-cohort process peaks183->195MB, transient
+snapshots/GC; no idle full-store snapshot retained, page cache max3/600 verified.
+Phone100k cold open355.503->41.088ms, warm235.698->7.026ms. Idle32.5s main wakeups
+120->54 people/129->53 chat, complete per-CPU trace coverage; short battery samples
+show no demonstrated lifetime gain. Physical50-image95th frame3400ms(one frame)->
+105ms(31 frames); allocations363->253MB, native/PSS sampled peaks slightly higher.
+Native recording/playback clocks + synthetic call UI states PASS on phone+emulator;
+real Activity destruction/observer/worker/late-callback cleanup PASS on API36 emulator.
+Final universal signed Android build + full-source JVM/scheduler/API checks PASS.
+Unprofiled final-source physical File/Fast8MiB both directions4/4 SHA256 PASS.
+Remaining: folder stage remeasurement/first-payload4 transfers +44-case folder rerun,
+final Windows direct build, docs/source manifest and cleanup. Owned chain session20672,
+logs folder-stages-final.log/folder-wire.log/folders-final; no emulator remains.
+Isolated phone packages still installed temporarily; uninstall net.lanmsg.performance
+and net.lanmsg.chat.performance only after evidence capture. Original app/data untouched.
+P03b new-format project deferred by approved rollback gate; P08 condition not triggered.
+Do not start additional application work. See PLAN-PERFORMANCE.md and tests/Performance/
+README.md; shared SDK/JDK/cache/output paths and prior evidence are preserved below.
+
+2026-10-21 15:07 Asia/Jerusalem Codex — completion verification IN PROGRESS.
+P03a Windows implemented: serialized writer scopes at38 durable mutation blocks,
+committed read view during immutable LMSTORE4 snapshot I/O outside gate; original
+aliases restored for caller rollback. Non-durable voice progress/open-writer scopes
+serialize without copying history. Cold recent-page scans now use temporary snapshots
+outside gate and only cache if generation remains current. No format/wire/ACK change.
+Comparable authenticated100k traffic (same harness/baseline DLL): gate-wait p95
+86.879->0.001ms, MarkRead p95 161.782->113.714ms;12 incoming messages/seen receipts pass.
+Focused storage ordering/visibility/temp+backup failure/restart/process interruption
+checks passed before latest non-durable voice allocation optimization. Expanded ACK
+failure checks building/running in owned session13733; do not claim them passed yet.
+Full regression storage-full-tests IN PROGRESS (session88135; owned root PID recorded
+in its process.json); currently16-member group stress. Last flag-only voice optimization
+postdates its initial C# build, so rerun relevant voice/storage focused checks on final source.
+Windows UI harness fixed obsolete Offline chooser; ui-dialog-fixed completes exit0.
+Phone user unlocked: native AudioRecord54080 frames, AudioTrack position and clocks,
+synthetic call UI outgoing/incoming/connecting/connected/terminal PASS (phone-media-unlocked).
+Emulator same native/UI workload PASS (emulator-media-clock). Owned emulator stopped
+via adb emu kill; original phone app/profile retained. Isolated test packages remain
+installed temporarily for idle/scheduler/trace measurements, then remove both.
+Folder diagnostic copy (no production changes):10k/65540 entries plus32MiB random media,
+ZIP bytes/integrity/stages/temp disk/peak working set PASS; folder-stages.log.
+Physical File/Fast8MiB both directions again4/4 SHA256 PASS; diagnostic Windows stages
+and complete Android transfer sampling trace saved (paired-stages); final wrapper-counter
+refinement pending rerun. CPU/socket timings inclusive, instrumentation affects throughput.
+Phone idle baseline completed, final idle run session29958/after session pending; logs
+phone-idle-before/after. Must parse scheduler window coverage, not assume whole ring survived.
+Next: finish final focused/full checks, profile Android image allocations/peak memory,
+record explicit conditional P03b/P08 deferral decisions, update plan/platform statuses.
+Prior checkpoints below provide frozen plan hash, SDK/JDK/cache paths and resume commands.
+
+2026-10-21 14:42 Asia/Jerusalem Codex — completion continuation IN PROGRESS.
+User requested completion. Windows UI stall diagnosed as obsolete harness waiting on
+Go offline choice dialog; harness now selects Offline (everything), waits recording
+cleanup, and completes exit0 (ui-dialog-fixed/process.json). No recording app fix.
+P01 real authenticated loopback traffic now confirms100k-history reader gate wait
+p95=156.823ms/max785.621ms; evidence storage-traffic.log,12 arrivals and seen receipts.
+P03a transaction rewrite IN PROGRESS: writerGate serializes durable mutations;
+immutable snapshot serialization/protection/flush/replace outside reader gate;
+readers use prior committed state during I/O, original collection aliases restored
+for caller rollback; no ACK deferred. StorageCheck preliminary11 checks PASS;
+interruption and final performance/full regression checks are pending. Do not release.
+Existing full run completion-tests began before storage rewrite; its early binaries
+are pre-storage and it cannot validate the entire final storage source state.
+Source backup before P03a in outputs/.build/performance-20261021/before-storage.
+Active commands/evidence: full wrapper session52606, owned PID in completion-tests/
+process.json; no owned emulator. Phone test packages still removed. Read prior
+checkpoint below for approved plan hash, shared SDK/JDK/cache and all completed work.
+Next: build MeasureWindows to storage-final-bin and run --storage-check plus
+--storage-traffic; review gate wait/save latency on isolated host; then rerun full
+suite on final source and finish Android media/profiling gates.
+
+2026-10-21 14:03 Asia/Jerusalem Codex — PERFORMANCE EXECUTION CHECKPOINT.
+Implemented approved plan P02/P02a/P04/P05 on canonical branch codex/lan-messenger-clean;
+source-state.json HEAD4820d90 records exact application hashes. Frozen parent plan-v005
+SHA25616ccb531819c98d724507d896b363d744f370c43863a9628c373973079cfa2cd reverified.
+Both: derived list summaries and recent-page API, max3 cached pages/600 messages each,
+invalidated inside save attempts. Android: coalesced nonblocking render subscription,
+5-second fallback/one-second clocks, lifecycle ownership cleanup, one thumbnail worker/
+16 queued jobs/stale-generation checks. LMSTORE4/ACK ordering/wire/transport policy unchanged.
+Windows and complete Android source/DEX/APK/signature builds PASS. Both10-state API/page
+and injected-save-failure rollback tests PASS; Android80000-notification scheduler PASS.
+Phone SM-S908E/API36 + read-only API36 emulator:49 valid previews/corrupt input, switch,
+queue/memory-pressure/lifecycle10000 notifications PASS; complete worker probes PASS.
+Phone missed-event fallback5113ms, arrival visible/read77.873ms, simulated rebind PASS.
+Synthetic100k single-chat warm render Windows118->39ms, phone258->7.5ms;
+phone100-contact/100k list311->14ms. Original Windows5/46/112 fixtures exit0, cards/
+images preserved; PAGE repeats1/1/2/2ms. No actual-user-history or battery acceptance.
+Physical Wi-Fi File/Fast8MiB both directions4/4 SHA256 PASS; FolderSend44 PASS;
+standalone WindowsCallUi11 PASS. Full suite INCOMPLETE, NOT PASS: final accepted-tests
+wrapper exit1 after recording-to-tray stall; stopped owned UI32356. Original saved
+baseline reproduces identical stall, owned12024 stopped at180s; prior33244 stopped too.
+All preceding shared/interop/group/ownership/Offline suites completed on final source.
+First full-tests group-departure failure passed on later full runs. No recording fix.
+No owned test process/emulator remains. Isolated phone packages removed, original app/
+data retained; shared adb/compiler services retained. No release/commit/push or branch change.
+Entire plan NOT complete: remaining profiling/storage/native-media acceptance gates are
+explicit in PLAN-PERFORMANCE.md. P03a/03b unchanged; no speculative durability migration.
+Environment: PowerShell7/.NET SDK9.0.305; JDK17 C:\Program Files (x86)\Android\openjdk\jdk-17.0.14;
+Android SDK D:\BuildCache\android-sdk; Gradle home D:\BuildCache\gradle-user-home (not used).
+NuGet actual existing cache D:\Projects AI\LAN-Messenger\outputs\.build\nuget.
+Artifacts D:\Projects AI\LAN-Messenger\outputs\.build\performance-20261021;
+logs D:\BuildCache\logs\LAN-Messenger\performance-20261021.
+Next agent, cwd D:\Projects AI\LAN-Messenger\source: read PLAN-PERFORMANCE.md final outcomes
+and tests/Performance/README.md. Inspect accepted-tests/process.json + stdout/stderr logs
+and ui-baseline-check/process.json before another full run; do not repeat the identical stall.
+Next implementation gate: measure natural large-history receive/receipt/save contention,
+then audit/refactor reentrant transactions for P03a only if justified; never move Save I/O
+naively outside gate or defer a durable ACK. Native Android call/media acceptance remains open.
+Focused reproduction: dotnet build tests/MeasureWindows/MeasureWindows.csproj -c Release --configfile NuGet.Config -o ../outputs/.build/performance-20261021/paged-windows
+Then: dotnet ../outputs/.build/performance-20261021/paged-windows/MeasureWindows.dll ../outputs/.build/performance-20261021 --summary-check
+Android source/focused: ./tests/Performance/run-android-engine.ps1
+Full reproduction (known baseline UI blocker): ./tests/Performance/run-full-bounded.ps1 -OutputRoot ../outputs/.build/performance-20261021/accepted-tests-repeat -LogRoot D:/BuildCache/logs/LAN-Messenger/performance-20261021/accepted-tests-repeat
+Do not install test APK over production. Phone testing uses isolated package and fresh output
+folders; commands and trace overflow assertion documented in tests/Performance/README.md.
+
+2026-10-21 Asia/Jerusalem Codex — approved performance plan, final verification IN PROGRESS.
+Implemented Both P02 derived conversation summaries; Android P02a coalesced rendering
+and P04 bounded asynchronous attachment previews. Final-source builds PASS: Windows
+.NET9.0.305 and full Android javac/d8/aapt/sign/verify, test APK only (not a release).
+Windows/Android summary equivalence each10 states PASS; Android80000-notification
+scheduler PASS. Phone SM-S908E/API36 isolated net.lanmsg.chat.performance package:
+100k list render p50=13.961ms/p95=35.403ms vs baseline310.643/327.139ms;
+49 valid mixed previews + corrupt input + rapid switch + bounded queue + memory-pressure
+callback +10000 engine-monitor notifications/pause/resume/ownership checks PASS.
+Complete final image trace (phone-final/images.trace) captured; parser assertion
+currently running session55485. Earlier v2 image trace OVERFLOWED, not complete proof.
+Folder harness44/44 PASS, including65540-entry ZIP64 and restart/resume File/Fast.
+First full suite FAILED in group_membership.py at 'Owner sees the departure free a slot'.
+Final-source rerun session85286 is running without concurrent folder/emulator work;
+it passed that failure point, final result still pending. Do not claim full-suite PASS.
+Phone paired Wi-Fi test runner added; preparation session60913, transfer not yet run.
+Task-owned API36 emulator launcher26716/serial5580 was stopped with adb emu kill.
+Shared adb daemon/user phone connection retained. No production install/commit/push.
+Outputs D:\Projects AI\LAN-Messenger\outputs\.build\performance-20261021;
+logs D:\BuildCache\logs\LAN-Messenger\performance-20261021. Reproduction commands
+and measurement limits: tests/Performance/README.md. Task statuses PLAN-PERFORMANCE.md.
+P01 profiling gaps, P03a transaction/rollback work, dependent migration, natural
+contention/transfer-stage profiling and call/media/battery acceptance remain open.
+No persistence, ACK, protocol, buffer/concurrency policy or direct-folder replacement
+was changed speculatively. Next: poll final-suite85286, finish trace assertion,
+run paired-transfer.py after loopback suite exits, finish emulator after-check.
+
+2026-10-21 Asia/Jerusalem Codex — performance P02/P02a implemented, focused verification in progress.
+P01 baseline logs saved (original 5/46/112-message Windows fixtures and 10k/100k
+synthetic fixtures; Android JVM and API36 emulator baseline). P02 one-pass derived
+conversation summaries replace per-contact full-history Messages/Unread calls on Both.
+Windows10-state summary/legacy equivalence PASS; Android10-state equivalence PASS.
+P02a adds coalesced nonblocking UI render requests, identity/generation cleanup and
+five-second fallback; one-second clocks/call binding retained. Android pure scheduler
+80000-concurrent-notification tests PASS; source compiled, later lifecycle callback
+cleanup edits require rebuild/retest. No claim of full T02a/device acceptance yet.
+Windows100k list p50 374ms baseline vs34ms first after; query~2ms, so P05 Windows
+index currently unjustified. Synthetic timings, not physical LAN results.
+Phone192.168.1.14:5555 SM-S908E now connected by user. Separate package
+net.lanmsg.chat.performance baseline installed, original user package/data untouched.
+Instrumentation package net.lanmsg.performance is test-only. Phone baseline PASS,
+results outputs/.build/performance-20261021/phone-baseline-2. First isolated APK
+failed install due compressed resources.arsc; packaging fixed and second install PASS.
+Owned emulator launcher26716/serial emulator-5580 running read-only API36; stop with
+D:\BuildCache\android-sdk\platform-tools\adb.exe -s emulator-5580 emu kill.
+No release/commit/push. Current app bytecode changes limited to four summary/UI files
+and new CoalescedRender.java; test harnesses/PLAN-PERFORMANCE.md added. Existing
+unrelated dirty changes preserved. Logs D:\BuildCache\logs\LAN-Messenger\performance-20261021.
+Next: baseline/after Android device render/lifecycle tests; P03a caller audit shows47
+Save call sites across reentrant transactions; no persistence-format/ACK changes made.
+Full build/tests P09 pending. See PLAN-PERFORMANCE.md for approved task dependencies.
+2026-10-21 Asia/Jerusalem Codex — approved performance plan execution, P01 IN PROGRESS.
+Plan copied verbatim to PLAN-PERFORMANCE.md from parent .ai-planner session
+20261021-075113-caa3ce, plan-v005; SHA256 verified
+16ccb531819c98d724507d896b363d744f370c43863a9628c373973079cfa2cd.
+User explicitly authorized execution. Existing unrelated dirty files preserved.
+Application code unchanged so far. MeasureWindows synthetic extension in progress.
+Original MeasureWindows build PASS (.NET SDK9.0.305, net9.0-windows); original
+loopback baseline running exec session65167, log below; not yet a timing result.
+Logs D:\BuildCache\logs\LAN-Messenger\performance-20261021.
+Artifacts D:\Projects AI\LAN-Messenger\outputs\.build\performance-20261021.
+Shell PowerShell7; JDK17 C:\Program Files (x86)\Android\openjdk\jdk-17.0.14.
+Caches: GRADLE_USER_HOME D:\BuildCache\gradle-user-home; Android SDK
+D:\BuildCache\android-sdk. No connected adb devices; API26/API36 AVDs available,
+not started. adb daemon started by device inventory; shared daemon left available.
+Next: build/run tests/MeasureWindows --synthetic, then Android P01 profiling.
+P02 onward require P01 evidence; do not implement conditional optimization blindly.
+Exact Windows baseline command, cwd source:
+dotnet build tests/MeasureWindows/MeasureWindows.csproj -c Release --configfile NuGet.Config -o ../outputs/.build/performance-20261021/measure
+dotnet ../outputs/.build/performance-20261021/measure/MeasureWindows.dll ../outputs/.build/performance-20261021 --pages
+Synthetic uses same executable and output argument with --synthetic.
+No release, install, commit or push. Full project build/tests pending P09.
 2026-10-17 22:36 Asia/Jerusalem Codex — direct folder streaming PLANNED ONLY
 User wants SubnetDesk-style transfer in LAN. DF-01..10 plan in PLAN-SEND-FOLDER.md:
 Windows sender/receiver first, individual files/relative paths/empty dirs, adaptive zstd
@@ -22,7 +285,7 @@ Resume PLAN-SEND-FOLDER.md. Next practical check: receiving device Online on sam
 and current peer address; do not alter Public rules as an assumed Private-WiFi fix.
 
 2026-10-17 22:27 Asia/Jerusalem Codex — firewall diagnosis update
-Actual running PID12736 is outputs/LanMessenger-3.0.10-Windows/LanMessenger.exe,
+Actual running PID12736 is output/LanMessenger-3.0.10-Windows/LanMessenger.exe,
 not3.0.11. No TCP43872 listener; no UDP43871 endpoint observed. No app/rule/profile
 changes made. Wi-Fi Private and Private firewall disabled; Public-only exact3.0.11
 TCP/UDP block rules exist but cannot establish cause on Private Wi-Fi. Specific failure
@@ -104,7 +367,7 @@ No owned processes remain. Source snapshot freezes code before this final status
 postlude; released application source bytes verified exact. Full evidence/logs:
 D:\BuildCache\logs\LAN-Messenger\release-3.0.10-20261017\package-verification.json.
 Resume: Get-Content PLAN-SEND-FOLDER.md; release work complete, SF-07 physical
-acceptance optional next. Run extracted outputs\LanMessenger-3.0.10-Windows\LanMessenger.exe
+acceptance optional next. Run extracted output\LanMessenger-3.0.10-Windows\LanMessenger.exe
 after exiting old app; existing user data preserved. One canonical source retained.
 
 | Current packaged versions | Windows | Android | Evidence |
@@ -133,7 +396,7 @@ Existing Attach/File and Fast file share a file/folder picker; no separate Folde
 Folders ZIP through chosen mode only: normal encrypted copy vs Fast retained RAW source;
 ordinary sources and wire unchanged. Android implementation deferred/unchanged.
 Final focused suite39/39 PASS, native exit0; build passed (one existing CS1998).
-Logs D:\BuildCache\logs\LAN-Messenger\send-folder-20261017\final-2; outputs/evidence
+Logs D:\BuildCache\logs\LAN-Messenger\send-folder-20261017\final-2; output/evidence
 D:\Projects AI\LAN-Messenger\outputs\.build\send-folder. Actual loopback TLS/RAW,
 sender restart, cancelled Fast block/receiver restart/resume/hash/cleanup verified.
 Broader WindowsUi40 PASS markers then stalled at unrelated microphone section; owned
@@ -182,7 +445,7 @@ SubnetDesk: Get-Content libs/hbb_common/src/fs.rs
 paths `D:\LAN-Messenger\...` are stale. Shared build cache moved to `D:\BuildCache` and shared
 toolchains to `D:\Tools` (see D:\Projects AI\REORG-NOTES.md). Nothing in this project was
 deleted. Pending user decision (not deleted): source\tests\.build (2.3 GB, regenerable test
-data), outputs\history (4.1 GB), outputs\SubnetDesk-helper-cm (2.6 GB, SubnetDesk artifacts
+data), output\history (4.1 GB), output\SubnetDesk-helper-cm (2.6 GB, SubnetDesk artifacts
 per 2026-10-12 scope note), old LanMessenger release zips/folders. ~117 uncommitted changes
 untouched.
 
@@ -238,7 +501,7 @@ AFE310FF...0AE33E55, readonly English/x64/per-user/private isolation/same-versio
 flag/all125 extracted payload hashes PASS. Explicit ICE zero errors; intentional ICE91
 and narrowly accepted exact equal-version ICE61; initial85-only warning guard rejected
 ICE61, reviewed rerun PASS. Source1240 entries/private exclusion PASS, ZIP/source/MSI/
-SHA256SUMS-build86.txt/release/acceptance notes in outputs/SubnetDesk-helper-cm. Same-
+SHA256SUMS-build86.txt/release/acceptance notes in output/SubnetDesk-helper-cm. Same-
 public-version MSI85->86 upgrade enabled, cannot gate logical-build rollback within1.3.7.
 No install/runtime/original-app/service/security changes. Windows MSI unsigned; Android85
 still uses existing Debug certificate, reported Android warning unresolved/separate issue.
@@ -260,7 +523,7 @@ extracted payload hashes and explicit ICE (zero errors; intentional per-user ICE
 Original-app/service/security/data not modified; no installer/APK installed this turn.
 APK46C43D1B...CDC7737/signer/no-camera/16KB/exact-native/English AOT key+oldArabicabsence
 PASS. Both corresponding source archives/private gates1237/1363 PASS, checksums and
-release/acceptance notes in outputs/SubnetDesk-helper-cm. WindowInjection VC++ x64 runtime
+release/acceptance notes in output/SubnetDesk-helper-cm. WindowInjection VC++ x64 runtime
 prerequisite exists on target laptop; other machines/clean install not accepted. Manual
 defaultON/savedOFF/ON implemented; physical paired/restart/code/saved/chat/buzz/voice and
 MSI install/uninstall acceptance still open. No LAN Messenger integration/completion claim.
@@ -338,7 +601,7 @@ runner CTest2 PASS. Android2083 installed/live English password-only/code/manual
 release-helper minimum-payload Keystore synthetic PASS; original2075/mic/data preserved.
 Both binary/source artifacts staged; source-private gates1223+1354 PASS. Windows
 ZIP9DE936FA...739AE7E, source2A1E23E2...8EAC6DB4; Android APK1536BB6E...92811B9C,
-sourceB5426A75...019E07C8. Full hashes in outputs/SubnetDesk-helper-cm/SHA256SUMS.txt.
+sourceB5426A75...019E07C8. Full hashes in output/SubnetDesk-helper-cm/SHA256SUMS.txt.
 Windows still82/PID25660/listener21118/no session; old settings/auth dialog requires
 human close. No security/auth/Firewall automation, no83 Windows main-code UI acceptance.
 Human paired password/code/manual/restart/forget/trust/chat/voice/ring acceptance open.
@@ -426,8 +689,8 @@ corresponding fix. Windows: `<Version>` 3.0.6 → 3.0.9, Release build 0 errors 
 warning); full `tests/run.ps1` passes through every suite up to the already-known, pre-existing,
 flaky `tests/group_membership.py` failure (unrelated — no suite touches calls or connection-mode
 UI). Android: final signed build `-VersionName 3.0.9 -VersionCode 107`, all four ABIs, original
-development signer unchanged (upgrade-safe). Outputs: `outputs/LanMessenger-3.0.9-Windows.zip` and
-`outputs/LanMessenger-3.0.9.apk` with their SHA256SUMS manifests; this session's intermediate
+development signer unchanged (upgrade-safe). Outputs: `output/LanMessenger-3.0.9-Windows.zip` and
+`output/LanMessenger-3.0.9.apk` with their SHA256SUMS manifests; this session's intermediate
 `-messages-only-test` candidates are removed as superseded. See `windows/STATUS.md`,
 `android/STATUS.md` and `PLAN-CALL-DO-NOT-DISTURB.md`. No push.
 
@@ -444,7 +707,7 @@ Policy7/7 and bridge generation PASS; compiler/Flutter verification in progress.
 release/actual access acceptance claim. All requested work is not complete. Original apps,
 service settings, permissions and signing preserved; LAN Messenger code/parity unaffected.
 Own generated Windows Rust cache was verified/copied to C and old generated D cache removed,
-with a D junction to the retained copy; source/outputs/private/app data untouched (~6.5GB freed).
+with a D junction to the retained copy; source/output/private/app data untouched (~6.5GB freed).
 See SubnetDesk chat/credential/access/contract plans; safe approved execution continues.
 
 2026-10-08 "Messages only" presence mode implemented on both platforms (source only, not yet
@@ -508,7 +771,7 @@ CTest2/2; staged distinct candidate and binary/corresponding1199-entry private-g
 archives complete. Backend1.3.3/no-updater DLL hash preserved; Android APK/native/signing and
 frozen78 artifacts unchanged. Runtime NOT switched: main25332 still78, repeated user call
 during preparation again tested78. Await session-safe direction and audible79 acceptance.
-See PLAN-SUBNETDESK-VOICE-RING.md and outputs/SubnetDesk-helper-cm/RELEASE-1.3.3-BUILD79.md.
+See PLAN-SUBNETDESK-VOICE-RING.md and output/SubnetDesk-helper-cm/RELEASE-1.3.3-BUILD79.md.
 No LAN Messenger implementation/protocol/parity changes, no installed-file/service changes,
 no push. Access modes/Keystore/reconnect chat-memory work remain separately pending.
 
@@ -519,7 +782,7 @@ Camera controls removed and native session/login routes deny camera access; adve
 capability false. Windows1.3.3+78 native/Flutter release and Flutter65/65 pass; native camera3/3,
 updater4/4 (feature enabled), chat attention5/5, encrypted protocol6/6, CM launch1/1 pass.
 Versioned candidate/binary ZIP and1193-entry private-gated corresponding source ZIP complete
-(helper12a8dac/hbb_common d797b73); hashes in outputs/SubnetDesk-helper-cm/SHA256SUMS.txt.
+(helper12a8dac/hbb_common d797b73); hashes in output/SubnetDesk-helper-cm/SHA256SUMS.txt.
 User approved switch: old1.3.1 closed normally without active session; visible new PID25332
 owns21118 and UIv1.3.3. Windows Firewall permission dialog requires user handling; GUI automation
 paused there. Original installed service Stopped/Auto/path unchanged; physical paired acceptance
@@ -616,7 +879,7 @@ x64 Portable (.NET9.0.9 included, app-local native video DLL), Android multi-ABI
 original signer. Remaining audio work saved in local8506520. Packaged native138/138,
 WindowsCallUi11/11, isolated-data portable startup pass. User reports camera shutter was
 closed and now open; bidirectional image retest/listening/stress remain pending. Packaging
-does not waive these acceptance gates. No push. Outputs in D:/LAN-Messenger/outputs.
+does not waive these acceptance gates. No push. Outputs in D:/Projects AI/LAN-Messenger/outputs.
 
 2026-10-06 paired video evidence: phone image visibly reaches Windows in Connected/Video;
 Windows camera preview/phone remote image black, cause unresolved. Camera off button inversion
@@ -687,7 +950,7 @@ pre-existing warning; focused call/video harness 324/324. Android/wire unchanged
 
 2026-10-05 Android final release 2.2.70/code97: the user accepted the installed 2.2.69 candidate
 as stable and authorized final all-ABI packaging without a functional camera change. Final APK:
-`D:/LAN-Messenger/outputs/LanMessenger-2.2.70.apk`, 23,184,456 bytes, SHA-256
+`D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.70.apk`, 23,184,456 bytes, SHA-256
 `c405937d61d6a398492210b33d4774788777cfd43ce7d767841e3d7a32783a88`; original signer
 continuity verified against 2.2.69, v2/v3, one signer. Focused release checks pass: call 440/0,
 permission 40/0, recipient visibility 28/0, direct 34/0 and all video-contract suites. Known
@@ -897,7 +1160,7 @@ G1–G3 offline product controls are implemented in source and included in the 2
 
 - One repository at `D:/LAN-Messenger/source` and one shared development branch, currently `master`.
 - [Windows status](windows/STATUS.md), [Android status](android/STATUS.md), and this comparison are the current platform records. `HANDOFF.md` is historical context.
-- Releases and build/test output live in `D:/LAN-Messenger/outputs`. Do not duplicate the source tree.
+- Releases and build/test output live in `D:/Projects AI/LAN-Messenger/outputs`. Do not duplicate the source tree.
 - Label new work Windows, Android, or Both. Update the affected status and this comparison when behavior or compatibility changes.
 - A platform UI change does not force a release on the other platform. A shared protocol change needs review and interoperability tests on both.
 - Separate implemented behavior, automated verification, and acceptance on a real device.
@@ -907,8 +1170,8 @@ G1–G3 offline product controls are implemented in source and included in the 2
 
 | Platform | Release | Latest change | Verification |
 |---|---|---|---|
-| Windows | 2.2.42 (current; numbered to match Android by explicit request) | Real-device bugfix pass, same day, from the user's first actual manual use of the packaged build: (1) clicking "Call" froze the whole app ("Not Responding") because the Call button's click handler ran `CallController.StartCall` directly on the UI thread, which blocks on a synchronous TCP+TLS connect inside its transport factory — fixed by moving the call onto a background thread; (2) no ringtone at all for an incoming or outgoing call — first fix attempt (a repeating `SystemSounds.Exclamation` cue, the same mechanism used for message notifications) **did not work in practice**: the user confirmed it was still silent on real hardware despite a sound file being assigned to that event in the registry. Replaced with a new `CallRingtone.cs` that synthesizes a real two-tone ring and plays it directly through `CallAudioPlayback`, the same winmm output path real call audio already uses, instead of depending on any OS sound-event mechanism. Neither automated tests nor the `windriver` console-driver call test could have caught either original bug (the driver calls `CallController` directly, bypassing the WinForms UI entirely), and the ringtone fix itself has no automated coverage either (no WinForms UI test exists for calls) — a clean build is the only automated signal for it. See `windows/STATUS.md`'s 2026-10-03 bugfix entry for the full account. Plus everything below: first Windows release to package real voice calls (`CallController`/`CallProtocol`/`CallSignaling`/`WebRtcCallMedia`, SIPSorcery+G722), **verified by a real two-device LAN call against a physical Android phone, both directions** (Windows→Android 33.5s, Android→Windows 15.4s) confirming G722/SDP negotiation converges with Android's libwebrtc; one real bug found and fixed by that test (`SecureChannel`'s 6-second handshake timeout bleeding into the long-lived call-signaling stream, fixed with `UseLongLivedTimeouts()`); plus everything from 2.2.0 (Voice Messages Phase 2) | `dotnet build -c Release` (0 errors, one pre-existing benign warning) and `dotnet publish` succeeded; full `tests/run.ps1` suite passed clean (exit 0) against the intermediate (bug-1-fixed) build; the final ringtone-replacement build was only build-verified, not re-run through the full suite (no test covers this code). Republished (same version, no bump — this corrects a just-shipped release) as `outputs/LanMessenger-Windows-2.2.42.zip` (7,210,458 bytes, SHA-256 `a3975ac0acff78a3c59dbd64a6c6985f25a70f2307155e2fd7a1cdffff6f0d87`; manifest: `outputs/SHA256SUMS-Windows-2.2.42.txt`). **All fixes confirmed by the user on real hardware** ("yes both fixed, ringing works now"); `CallView.cs`'s UI still does not visually match Android's reference call-screen design |
-| Android | 2.2.42, versionCode 69 (current; see `android/STATUS.md` for the full 2.2.7-2.2.42 history: voice calls, call-screen redesign, media-preview thumbnails, compose-row icons with camera/gallery video support, a 2026-10-02 crash fix for `RECORD_AUDIO` not being granted when the foreground service starts, and Messenger-style call-history entries in chat) | Same-day fifth pass on voice-message replay, after three straight attempts at reusing the same drained `AudioTrack` all failed on the user's device: `VoicePlayer` now exposes `isFinished()`, and `togglePlayback` routes a finished player through the same "build a brand-new player" path used for a different message, instead of trying to resume the old `AudioTrack` in place — this is exactly what leaving and re-entering the conversation already did reliably. Otherwise identical to 2.2.5/2.2.4/2.2.3: WhatsApp-style icon buttons (▶/⏸/⏹/🎤), draggable seek bar, sender's own sent voice message renders as a proper player. Plus everything from 2.2.2/2.2.1/2.2.0/2.1.1: Voice Messages Phase 1 (A01-A11, in source — see the Feature comparison below; platform-local only, interoperability not yet verified), Offline controls G1-G3, 2.1.0 ownership transfer, 2.0.1 carryover | Locally built and signed APK (`outputs/LanMessenger-2.2.6.apk`, 131,415 bytes, SHA-256 `72c29da9…`; manifest: `outputs/SHA256SUMS-Android-2.2.6.txt`). Original-key signer continuity confirmed directly via `keytool -printcert` (byte-identical certificate SHA-256 to 2.2.5/2.2.4/2.2.3/2.2.2/2.2.1/2.2.0/2.1.1) and `apksigner verify` (v2/v3, one signer). Built by running `android/build.ps1`'s exact pipeline manually (its own pre-existing, unrelated stderr-abort issue is noted in `android/STATUS.md`); every tool, path and signing input was still the project's own. Real-toolchain `javac`/`d8` compile clean; still awaiting device re-testing on the same phone that surfaced this. |
+| Windows | 2.2.42 (current; numbered to match Android by explicit request) | Real-device bugfix pass, same day, from the user's first actual manual use of the packaged build: (1) clicking "Call" froze the whole app ("Not Responding") because the Call button's click handler ran `CallController.StartCall` directly on the UI thread, which blocks on a synchronous TCP+TLS connect inside its transport factory — fixed by moving the call onto a background thread; (2) no ringtone at all for an incoming or outgoing call — first fix attempt (a repeating `SystemSounds.Exclamation` cue, the same mechanism used for message notifications) **did not work in practice**: the user confirmed it was still silent on real hardware despite a sound file being assigned to that event in the registry. Replaced with a new `CallRingtone.cs` that synthesizes a real two-tone ring and plays it directly through `CallAudioPlayback`, the same winmm output path real call audio already uses, instead of depending on any OS sound-event mechanism. Neither automated tests nor the `windriver` console-driver call test could have caught either original bug (the driver calls `CallController` directly, bypassing the WinForms UI entirely), and the ringtone fix itself has no automated coverage either (no WinForms UI test exists for calls) — a clean build is the only automated signal for it. See `windows/STATUS.md`'s 2026-10-03 bugfix entry for the full account. Plus everything below: first Windows release to package real voice calls (`CallController`/`CallProtocol`/`CallSignaling`/`WebRtcCallMedia`, SIPSorcery+G722), **verified by a real two-device LAN call against a physical Android phone, both directions** (Windows→Android 33.5s, Android→Windows 15.4s) confirming G722/SDP negotiation converges with Android's libwebrtc; one real bug found and fixed by that test (`SecureChannel`'s 6-second handshake timeout bleeding into the long-lived call-signaling stream, fixed with `UseLongLivedTimeouts()`); plus everything from 2.2.0 (Voice Messages Phase 2) | `dotnet build -c Release` (0 errors, one pre-existing benign warning) and `dotnet publish` succeeded; full `tests/run.ps1` suite passed clean (exit 0) against the intermediate (bug-1-fixed) build; the final ringtone-replacement build was only build-verified, not re-run through the full suite (no test covers this code). Republished (same version, no bump — this corrects a just-shipped release) as `output/LanMessenger-Windows-2.2.42.zip` (7,210,458 bytes, SHA-256 `a3975ac0acff78a3c59dbd64a6c6985f25a70f2307155e2fd7a1cdffff6f0d87`; manifest: `output/SHA256SUMS-Windows-2.2.42.txt`). **All fixes confirmed by the user on real hardware** ("yes both fixed, ringing works now"); `CallView.cs`'s UI still does not visually match Android's reference call-screen design |
+| Android | 2.2.42, versionCode 69 (current; see `android/STATUS.md` for the full 2.2.7-2.2.42 history: voice calls, call-screen redesign, media-preview thumbnails, compose-row icons with camera/gallery video support, a 2026-10-02 crash fix for `RECORD_AUDIO` not being granted when the foreground service starts, and Messenger-style call-history entries in chat) | Same-day fifth pass on voice-message replay, after three straight attempts at reusing the same drained `AudioTrack` all failed on the user's device: `VoicePlayer` now exposes `isFinished()`, and `togglePlayback` routes a finished player through the same "build a brand-new player" path used for a different message, instead of trying to resume the old `AudioTrack` in place — this is exactly what leaving and re-entering the conversation already did reliably. Otherwise identical to 2.2.5/2.2.4/2.2.3: WhatsApp-style icon buttons (▶/⏸/⏹/🎤), draggable seek bar, sender's own sent voice message renders as a proper player. Plus everything from 2.2.2/2.2.1/2.2.0/2.1.1: Voice Messages Phase 1 (A01-A11, in source — see the Feature comparison below; platform-local only, interoperability not yet verified), Offline controls G1-G3, 2.1.0 ownership transfer, 2.0.1 carryover | Locally built and signed APK (`output/LanMessenger-2.2.6.apk`, 131,415 bytes, SHA-256 `72c29da9…`; manifest: `output/SHA256SUMS-Android-2.2.6.txt`). Original-key signer continuity confirmed directly via `keytool -printcert` (byte-identical certificate SHA-256 to 2.2.5/2.2.4/2.2.3/2.2.2/2.2.1/2.2.0/2.1.1) and `apksigner verify` (v2/v3, one signer). Built by running `android/build.ps1`'s exact pipeline manually (its own pre-existing, unrelated stderr-abort issue is noted in `android/STATUS.md`); every tool, path and signing input was still the project's own. Real-toolchain `javac`/`d8` compile clean; still awaiting device re-testing on the same phone that surfaced this. |
 
 Windows 2.2.42 interoperates with Android 2.2.42, and both remain wire-compatible with the 2.0.x pair for any group that has never had its membership changed and never had its ownership transferred — see below. New direct-to-destination manual downloads require at least 0.8.7 on both peers; platform releases are independent and do not imply feature parity. Voice calls now have a packaged release on both platforms, **and interoperability between them is verified** by a real two-device LAN call in both directions (see the release table above) — unlike Voice Messages below, which still has no actual cross-platform send/receive test run. The sender-sees-own-voice-as-player, drag-seek-bar, and icon-button UX changes in Android 2.2.2 through 2.2.6 are Android-only; the Windows 2.2.0+ source still deliberately does the opposite on the first two points (see `android/STATUS.md`'s 2.2.2 entry) and has not been asked for parity yet. Voice Messages (the separate, older text/audio-clip feature, not voice calls) has a packaged release on both platforms (Windows 2.2.0+, Android 2.2.0+), but **interoperability between them is not yet verified** — that's Phase 3 of the shared Voice Messages plan, not yet started; both sides use the same marker filename and WAV format by design, but no actual cross-platform voice-message send/receive test has been run.
 
@@ -993,3 +1256,17 @@ The automatic-photo legacy paths differ: Android has encrypted FETCHSTREAM with 
 5. Validate Android destination choice, pause/resume, Open, background operation, and throughput on physical phones.
 
 The repository has a GitHub origin. Recent release commits are local; no push was made for those releases. Remote refs were not refreshed for this status audit.
+
+2026-10-19 Codex — local folder layout finalized
+User requested clear sync boundaries: source -> sync, outputs/tools -> local only.
+Parent folders are source (Git root, only sync target), outputs (build/release/test
+artifacts), and tools (local utilities/config/planner/reference/private signing key).
+Moved the previous outputs folder intact to outputs; local logs moved there. Android
+build scripts now read the original key from ..\tools\private\development.keystore.
+Added parent README-FOLDERS.md, tools/README.md and tools/Show-Project-Layout.ps1.
+.gitignore excludes local folders and logs. Root README and path references updated.
+Verified key path exists, outputs exists, old output absent, Git root is source with
+427 tracked baseline files. No app build/tests run; only documentation/path consistency
+checks. Local changes remain uncommitted and unpushed on codex/lan-messenger-clean.
+Next: inspect git diff for path-only replacement noise, then commit locally if desired;
+push remains user-requested only.

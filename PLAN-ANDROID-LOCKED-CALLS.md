@@ -23,7 +23,7 @@ Automated: CallCheck440/0; PermissionDevices40/0; RecipientControls28/0;
 DirectConnections34/0; video consent74/0; all video-contract suites pass;
 notification source-wiring and Offline lifecycle guards pass. No full-suite pass claimed.
 Original-key ARM64 candidate built/signed (v2/v3) and installed via upgrade on both
-phones. Final APK `D:\LAN-Messenger\outputs\LanMessenger-2.2.69-locked-calls.apk`;
+phones. Final APK `D:\Projects AI\LAN-Messenger\outputs\LanMessenger-2.2.69-locked-calls.apk`;
 SHA-256 `5a85372b17e8590f8eb8403eb45a34111cc18bebed99f5b36b207bea67d2759f`.
 
 First 2.2.68 candidate FAILED physical testing: Samsung rejected standalone

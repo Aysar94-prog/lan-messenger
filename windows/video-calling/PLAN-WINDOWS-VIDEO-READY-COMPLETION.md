@@ -4,7 +4,7 @@ Date: 2026-10-06
 Status: **Execution authorized by the user on 2026-10-06; device/release gates remain open**
 Primary platform: **Windows**; tasks marked **Both** are limited to Android interoperability.  
 Source: `D:\LAN-Messenger\source`  
-Release outputs: `D:\LAN-Messenger\outputs`
+Release outputs: `D:\Projects AI\LAN-Messenger\output`
 
 ## Goal
 
@@ -246,7 +246,7 @@ Implemented code, automated verification, and physical acceptance must always be
 - Work:
   - Choose the next Windows version, build/publish x64 into a unique staging directory, include the
     required native DLLs/licenses, create manifest and hashes, then package under
-    `D:\LAN-Messenger\outputs`.
+    `D:\Projects AI\LAN-Messenger\output`.
   - Smoke-test the exact packaged bits; do not infer package acceptance from a source-tree binary.
 - Acceptance criteria:
   - Clean-machine launch succeeds with documented runtime requirements.

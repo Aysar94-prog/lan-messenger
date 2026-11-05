@@ -15,7 +15,7 @@ The subsequent three-access-mode request is a separate plan, not yet authorized 
 Supplied login credentials must not enter plans, logs or source.
 
 Source: D:/LAN-Messenger/reference/SubnetDesk-v1.3.0/source/zibo-chen-SubnetDesk-1d3ac5a.
-Outputs: D:/LAN-Messenger/outputs/SubnetDesk-helper-cm.
+Outputs: D:/Projects AI/LAN-Messenger/outputs/SubnetDesk-helper-cm.
 
 ## Proposed behavior
 

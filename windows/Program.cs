@@ -35,7 +35,7 @@ sealed partial class ChatWindow : Form
     readonly ComboBox files=new(){Width=230,DropDownStyle=ComboBoxStyle.DropDownList};
     readonly Button saveFile=new(){Text="Open / Download",AutoSize=true};
     readonly Button preview=new(){Text="Preview image",AutoSize=true};
-    public const string AppVersion="3.0.11";
+    public const string AppVersion="3.1";
     static readonly Color Accent=Color.FromArgb(47,111,237),HeaderDark=Color.FromArgb(26,43,74),Ink=Color.FromArgb(26,27,31),BubbleMine=Color.FromArgb(214,231,255),BubbleOther=Color.White,ChatBg=Color.FromArgb(238,241,246),SeenBlue=Color.FromArgb(94,150,245),PanelBg=Color.FromArgb(240,242,246);
     static readonly Color[] NamePalette=[Color.FromArgb(233,30,99),Color.FromArgb(156,39,176),Color.FromArgb(63,81,181),Color.FromArgb(230,126,0),Color.FromArgb(0,137,123),Color.FromArgb(121,85,72),Color.FromArgb(216,67,21)];
     static Color NameColor(string id){int h=0;foreach(var c in id)h=h*31+c;return NamePalette[Math.Abs(h)%NamePalette.Length];}

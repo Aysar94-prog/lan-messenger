@@ -25,7 +25,7 @@ public sealed partial class PeerEngine
         if(length>0&&SecureIdentity.Hash(data)!=hash)return;
         lock(gate)if(!peers.TryGetValue(senderId,out var p)||!p.Trusted)return;
         SetPeerAvatar(senderId,length>0?data:null);
-        lock(gate){if(!peers.TryGetValue(senderId,out var p))return;var old=p;peers[senderId]=p with{ReceivedAvatarHash=hash};try{Save();}catch{peers[senderId]=old;throw;}}
+        using(WriteState()){if(!peers.TryGetValue(senderId,out var p))return;var old=p;peers[senderId]=p with{ReceivedAvatarHash=hash};try{Save();}catch{peers[senderId]=old;throw;}}
         await Write(tls,$"LM4\tAVATARACK\t{hash}");
     }
     // Pushes our profile picture to a trusted peer only when it differs from what they last
@@ -41,7 +41,7 @@ public sealed partial class PeerEngine
             await Write(tls,$"LM4\tAVATAR\t{Id}\t{hash}\t{avatar?.Length??0}");
             if(avatar!=null&&avatar.Length>0){using var timeout=new CancellationTokenSource(TransferTimeout(avatar.Length));await tls.WriteAsync(avatar,timeout.Token);}
             if(await Read(tls)!=$"LM4\tAVATARACK\t{hash}"||!Trusted(peer.Id,fingerprint))return;
-            lock(gate){if(!peers.TryGetValue(peer.Id,out var p))return;var old=p;peers[peer.Id]=p with{SentAvatarHash=hash};try{Save();}catch{peers[peer.Id]=old;throw;}}Notify();
+            using(WriteState()){if(!peers.TryGetValue(peer.Id,out var p))return;var old=p;peers[peer.Id]=p with{SentAvatarHash=hash};try{Save();}catch{peers[peer.Id]=old;throw;}}Notify();
         }catch{return;}
     }
 }

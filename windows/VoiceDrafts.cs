@@ -29,7 +29,7 @@ public sealed partial class PeerEngine
 {
     public const int VoiceDraftCap=10;
     static readonly byte[] VoiceDraftMagic=Encoding.ASCII.GetBytes("LMVOICE1");
-    readonly Dictionary<string,VoiceDraft> voiceDrafts=[];
+    Dictionary<string,VoiceDraft> voiceDrafts=[];
     readonly HashSet<string> openVoiceDraftWriters=[];
 
     string VoiceDraftPath(string draftId){if(!Uuid(draftId))throw new IOException("Invalid draft ID");return Path.Combine(Path.GetDirectoryName(file)!,"voice-drafts",draftId+".sec");}
@@ -53,7 +53,7 @@ public sealed partial class PeerEngine
     // existing draft stays fully available for Preview/Send/Delete/recovery (Registry rule 3).
     public string CreateVoiceDraft(string conversation,bool isGroup)
     {
-        lock(gate){
+        using(WriteState()){
             if(voiceDrafts.Count>=VoiceDraftCap)throw new IOException($"Voice draft limit reached ({VoiceDraftCap}). Send or delete an existing draft first.");
             var id=Guid.NewGuid().ToString();var at=Now;
             voiceDrafts[id]=new VoiceDraft(id,conversation,isGroup,at,at,VoiceDraftState.Recording,0,0);
@@ -67,7 +67,7 @@ public sealed partial class PeerEngine
     // rule); the caller (W03/W04) drives WriteFrame per assembled VoicePcmFrame.
     public VoiceDraftWriter OpenVoiceDraftWriter(string draftId)
     {
-        lock(gate){
+        using(WriteState(false)){
             if(!voiceDrafts.TryGetValue(draftId,out var d))throw new IOException("Unknown voice draft.");
             if(d.State!=VoiceDraftState.Recording)throw new IOException("Draft is not in a recording state.");
             if(!openVoiceDraftWriters.Add(draftId))throw new IOException("Draft already has an open writer.");
@@ -86,7 +86,7 @@ public sealed partial class PeerEngine
     // real cost — a 5-minute recording is up to ~15,000 frames.
     internal void RecordVoiceDraftProgress(string draftId,long byteSize)
     {
-        lock(gate){
+        using(WriteState(false)){
             if(!voiceDrafts.TryGetValue(draftId,out var d))return;
             voiceDrafts[draftId]=d with{ByteSize=byteSize};
         }
@@ -98,7 +98,7 @@ public sealed partial class PeerEngine
     // a diagnosed invalid entry (crash-outcome 3), never a phantom playable/sendable draft.
     public VoiceWavValidation FinalizeVoiceDraft(string draftId)
     {
-        lock(gate){
+        using(WriteState()){
             if(!voiceDrafts.TryGetValue(draftId,out var d))throw new IOException("Unknown voice draft.");
             var before=d;
             var path=VoiceDraftPath(draftId);
@@ -126,7 +126,7 @@ public sealed partial class PeerEngine
     // Invalid immediately rather than leaving it stuck in Recording state forever.
     public void InvalidateVoiceDraft(string draftId)
     {
-        lock(gate){
+        using(WriteState()){
             if(!voiceDrafts.TryGetValue(draftId,out var d))return;
             voiceDrafts[draftId]=d with{State=VoiceDraftState.Invalid,UpdatedAt=Now};
             try{Save();}catch{}
@@ -139,7 +139,7 @@ public sealed partial class PeerEngine
     // data, never a recoverable-but-untracked draft.
     public void DeleteVoiceDraft(string draftId)
     {
-        lock(gate){
+        using(WriteState()){
             if(!voiceDrafts.Remove(draftId,out var removed))return;
             try{Save();}catch{voiceDrafts[draftId]=removed;throw;}
             try{File.Delete(VoiceDraftPath(draftId));}catch{}
@@ -151,7 +151,7 @@ public sealed partial class PeerEngine
     // draft during reconciliation.
     internal void MarkVoiceDraftSendTransaction(string draftId,string transactionId)
     {
-        lock(gate){
+        using(WriteState()){
             if(!voiceDrafts.TryGetValue(draftId,out var d))return;
             voiceDrafts[draftId]=d with{SendTransactionId=transactionId,UpdatedAt=Now};
             try{Save();}catch{}
@@ -168,7 +168,7 @@ public sealed partial class PeerEngine
     // step 6 (mark recoverable) is exactly the boundary this guards.
     public void ReconcileVoiceDrafts()
     {
-        lock(gate){
+        using(WriteState()){
             var updates=new Dictionary<string,VoiceDraft>();
             var toDelete=new List<string>();
             foreach(var d in voiceDrafts.Values){

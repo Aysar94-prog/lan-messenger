@@ -36,7 +36,7 @@ reverse frames; switch/stop passed. This is a single-phone adapter loopback,
 not packaged two-phone or Windows acceptance. No repeated manual listening.
 JVM ownership/terminal regression now passes 50/0 (was 41/0 without ownership
 checks); pure video suites 385/0. Normal full runner session 3981 is in progress,
-log outputs/.build/cleanup71-full-tests.log; network runner session 36370.
+log output/.build/cleanup71-full-tests.log; network runner session 36370.
 
 Network runner completed successfully: actual TLS capability8/0, call channel19/0
 (fake media). Voice CallCheck compiled against exact production classes.jar and
@@ -44,7 +44,7 @@ passed417/0. Initial invocation used a nonexistent non-versioned classes folder
 and failed compilation; corrected invocation used the exact APK classes.jar.
 No code workaround or cached test result was used.
 
-CF04 artifact: outputs/LanMessenger-2.2.44.apk, 6349233 bytes, SHA256
+CF04 artifact: output/LanMessenger-2.2.44.apk, 6349233 bytes, SHA256
 e951d6aec05b5a65766fe84526288248e596b9293f7a11e93adf20baf50cc8fa.
 Certificate SHA256 remains
 7f4a07943d01da1266e4f2d3ce757165c9619c9a4ef74e741c58f8eee08d4161.

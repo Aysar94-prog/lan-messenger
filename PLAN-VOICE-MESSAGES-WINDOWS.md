@@ -136,8 +136,8 @@ bumped `2.1.0` → `2.2.0`. `dotnet build -c Release` passed (0 errors, the one 
 Release`, matching the shape of every prior Windows release exactly (`LanMessenger.exe`/`.dll`/
 `.pdb`, `BouncyCastle.Cryptography.dll`, `.deps.json`/`.runtimeconfig.json` — requires .NET
 Desktop Runtime 9, no self-contained/RID bundling). Zipped as
-`outputs/LanMessenger-Windows-2.2.0.zip` (2,847,939 bytes, SHA-256 `fb5b2349…`; manifest:
-`outputs/SHA256SUMS-Windows-2.2.0.txt` — superseded once, see below). Full `tests/run.ps1` run for
+`output/LanMessenger-Windows-2.2.0.zip` (2,847,939 bytes, SHA-256 `fb5b2349…`; manifest:
+`output/SHA256SUMS-Windows-2.2.0.txt` — superseded once, see below). Full `tests/run.ps1` run for
 the first packaged build exited 0, including every native Windows UI test for Voice Messages:
 first/second voice message arrival and auto-download, clicking Play on a received card starting
 real playback, one active player app-wide (starting a second card stops the first, row updates
@@ -203,8 +203,8 @@ Verified: `dotnet build -c Release` (0 errors, the one pre-existing benign warni
 `tests/run.ps1` exited 0 against the fixed build (including the voice-device-check regression
 case above), with the same unrelated pre-existing `group_membership.py` 16-member-scenario flake
 (TLS handshake failure under load) reproduced in isolation — documented, not a regression.
-Rebuilt and re-zipped: `outputs/LanMessenger-Windows-2.2.0.zip` (2,848,507 bytes, SHA-256
-`e9382d8e…`; manifest: `outputs/SHA256SUMS-Windows-2.2.0.txt`) — this replaces the first,
+Rebuilt and re-zipped: `output/LanMessenger-Windows-2.2.0.zip` (2,848,507 bytes, SHA-256
+`e9382d8e…`; manifest: `output/SHA256SUMS-Windows-2.2.0.txt`) — this replaces the first,
 now-superseded 2.2.0 zip (SHA-256 `fb5b2349…`), same version number since no version bump was
 requested for this same-day fix pass.
 
@@ -257,8 +257,8 @@ partway through (before ever reaching the native UI suite), the voice-specific c
 directly instead: `CsharpHarness --voice-check`/`--voice-device-check`/`--voice-scheduler-check`/
 `--voice-draft-reconcile-check` (all pass) and a full `tests/WindowsUi` run (all pass, including
 every updated voice-card assertion). Rebuilt and re-zipped:
-`outputs/LanMessenger-Windows-2.2.0.zip` (2,849,138 bytes, SHA-256 `40a7f09b…`; manifest:
-`outputs/SHA256SUMS-Windows-2.2.0.txt`) — supersedes both earlier 2.2.0 zips (SHA-256 `fb5b2349…`
+`output/LanMessenger-Windows-2.2.0.zip` (2,849,138 bytes, SHA-256 `40a7f09b…`; manifest:
+`output/SHA256SUMS-Windows-2.2.0.txt`) — supersedes both earlier 2.2.0 zips (SHA-256 `fb5b2349…`
 then `e9382d8e…`), still the same version number since this remains a same-day fix pass. Still
 awaiting the user's re-test.
 

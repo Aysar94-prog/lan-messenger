@@ -42,7 +42,7 @@ Get-Content android/src/net/lanmsg/chat/DirectFileTransfer.java
 Get-Content windows/NuGet.Release.Config
 ```
 
-Shared caches `D:\BuildCache` (Gradle `gradle-user-home`, AndroidSDK `android-sdk` if needed for compatibility tests); actual binaries/reports `D:\Projects AI\LAN-Messenger\outputs\.build\<phase>`, release artifacts outputs root, complete logs `D:\BuildCache\logs\LAN-Messenger\<phase>`. Root NuGet.Config offline/vendor cache outputs/.build/nuget; release-only config can acquire pinned runtime/dependency assets. Verify actual JDK/test commands before Android JVM compatibility tests; connected phone does not substitute for required emulators. Preserve .private signer; exclude from snapshots. Keep original3.0.11 ZIP as benchmark baseline.
+Shared caches `D:\BuildCache` (Gradle `gradle-user-home`, AndroidSDK `android-sdk` if needed for compatibility tests); actual binaries/reports `D:\Projects AI\LAN-Messenger\outputs\.build\<phase>`, release artifacts outputs root, complete logs `D:\BuildCache\logs\LAN-Messenger\<phase>`. Root NuGet.Config offline/vendor cache output/.build/nuget; release-only config can acquire pinned runtime/dependency assets. Verify actual JDK/test commands before Android JVM compatibility tests; connected phone does not substitute for required emulators. Preserve .private signer; exclude from snapshots. Keep original3.0.11 ZIP as benchmark baseline.
 
 ## Firewall investigation result — 2026-10-17 22:29 Asia/Jerusalem
 
@@ -74,7 +74,7 @@ Get-NetUDPEndpoint -LocalPort 43871 -ErrorAction SilentlyContinue
 
 ## Firewall diagnostic checkpoint — 2026-10-17 22:26 Asia/Jerusalem
 
-Read-only diagnosis of user's “firewall blocks something” report. No configuration/app changes authorized or made. Get-NetConnectionProfile shows Wi-Fi Private and Tailscale Private. Get-NetFirewallProfile -PolicyStore ActiveStore: Private Enabled0, Public/Domain Enabled1. ActiveStore application filters for exact outputs/LanMessenger-3.0.11-Windows/LanMessenger.exe associate enabled inbound TCP/UDP BLOCK rules, Public only;3.0.10 has same. These rules alone do NOT prove a block on current Private Wi-Fi. Source production ports TCP43872/UDP43871, Fast temporarily opens a random inbound TCP port via DirectDownloads. No production-port listeners observed. Earlier lookup of44971/44972 was test-port-only and not evidence about production app. App process/online state being rechecked; async question asks affected feature and prompt path.
+Read-only diagnosis of user's “firewall blocks something” report. No configuration/app changes authorized or made. Get-NetConnectionProfile shows Wi-Fi Private and Tailscale Private. Get-NetFirewallProfile -PolicyStore ActiveStore: Private Enabled0, Public/Domain Enabled1. ActiveStore application filters for exact output/LanMessenger-3.0.11-Windows/LanMessenger.exe associate enabled inbound TCP/UDP BLOCK rules, Public only;3.0.10 has same. These rules alone do NOT prove a block on current Private Wi-Fi. Source production ports TCP43872/UDP43871, Fast temporarily opens a random inbound TCP port via DirectDownloads. No production-port listeners observed. Earlier lookup of44971/44972 was test-port-only and not evidence about production app. App process/online state being rechecked; async question asks affected feature and prompt path.
 
 | Task | Platform | Status | Dependencies | Notes | Acceptance / testing |
 |---|---|---|---|---|---|
@@ -88,7 +88,7 @@ No code/build/install/release/rule change, no app/process started/stopped. Read-
 
 LF-01..04 complete. User-authorized removal implemented and Windows3.0.11 portable released locally. No fixed folder-entry count or picker listing rejection; virtual rows/full cancellable enumeration. Selected File/Fast pipelines and their existing byte/depth/link/source-change/lifetime guards unchanged. Source44/44 focused checks PASS and actual published helper2/2 PASS, each mode preserves65,540 ZIP64 entries and extracts content; large picker65,537 children. All288 payload hashes/runtime/native/private gates pass; source427 entries verified without .private/signing/build data. Memory remains proportional to entries (source peak112MiB, actual published two-archive run peak163MiB on this fixture). User's own folder and physical peers not tested.
 
-Artifacts `D:\Projects AI\LAN-Messenger\outputs`:
+Artifacts `D:\Projects AI\LAN-Messenger\output`:
 
 - `LanMessenger-3.0.11-Windows.zip`,64,894,056 bytes, SHA2565E5292B795DBE6D46F7F0455FDC08036BEB657659414ABA54D5F504E808E735B.
 - `LanMessenger-3.0.11-Source.zip`,186,258,184 bytes, SHA25691F93021BEB214DCD9EC37DC6C459C122494E35AFD8DEA2D896CDE89E98D1E78.
@@ -113,21 +113,21 @@ Copy-Item 'D:\Projects AI\LAN-Messenger\outputs\LanMessenger-3.0.11-Windows\LanM
 dotnet 'D:\Projects AI\LAN-Messenger\outputs\.build\large-folders\published-check\FolderSend.dll' 'D:\Projects AI\LAN-Messenger\outputs\.build\large-folders\evidence\folder-send-44bc2d8fc11b461eb468257b3e92adeb\many' --published-large
 ```
 
-This reuses the synthetic fixture. If missing, rebuild/run tests/FolderSend/run.ps1 in a fresh outputs/.build/large-folders run to recreate it. Logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017 (source/build.log, source/tests.log, publish.log, published-check-build.log, published-large-check.log, published-assembly.sha256, package-verification.json). Host PowerShell7.6.5/.NETSDK9.0.305. Current source and release app identical since44PASS; subsequent changes are test-mode/docs only. No full UI/microphone regression rerun; historical stall remains separate.
+This reuses the synthetic fixture. If missing, rebuild/run tests/FolderSend/run.ps1 in a fresh output/.build/large-folders run to recreate it. Logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017 (source/build.log, source/tests.log, publish.log, published-check-build.log, published-large-check.log, published-assembly.sha256, package-verification.json). Host PowerShell7.6.5/.NETSDK9.0.305. Current source and release app identical since44PASS; subsequent changes are test-mode/docs only. No full UI/microphone regression rerun; historical stall remains separate.
 
 ## LF verification checkpoint — 2026-10-17 22:15 Asia/Jerusalem
 
 LF-01/02 complete, source focused suite44/44 PASS/exit0. Includes actual virtual picker65,537 children; both ZIP mode policies retain all65,540 entries with ZIP64 and content/empty dirs. Archive timings23.708s(File)/32.265s(Fast), peak process working set112MiB for this synthetic workload, total large-fixture phase86.128s. Memory remains proportional; no disk-manifest refactor justified by this evidence. Existing cancellation/change/link/depth/size/mode/queue/restart/resume checks pass. Sources and tests uncommitted; unrelated dirty changes untouched.
 
-Self-contained Windows3.0.11 publish passed (publish.log), runtime/native assets same as3.0.10. Current exact published helper gate tests the actual app assembly by reflection (not source-linked helper) using existing65,540-entry fixture; exec session recorded by tool, log published-large-check.log, SHA in published-assembly.sha256. Test code added a --published-large flag to avoid regenerating65k fixtures for each release gate; application code unchanged after44PASS. LF-04 staged output outputs/LanMessenger-3.0.11-Windows, prior3.0.10 intact; no Android changes/install/push.
+Self-contained Windows3.0.11 publish passed (publish.log), runtime/native assets same as3.0.10. Current exact published helper gate tests the actual app assembly by reflection (not source-linked helper) using existing65,540-entry fixture; exec session recorded by tool, log published-large-check.log, SHA in published-assembly.sha256. Test code added a --published-large flag to avoid regenerating65k fixtures for each release gate; application code unchanged after44PASS. LF-04 staged output output/LanMessenger-3.0.11-Windows, prior3.0.10 intact; no Android changes/install/push.
 
 ## LF implementation checkpoint
 
-LF-01/02 implemented: removed every MaxEntries guard/Take limit from FolderArchive; full enumeration remains cancellation-aware in scan and final directory verification. Metadata arrays and ZIP central directory are proportional to entries; no disk manifest added without measured need. Shared AttachmentPicker now uses virtual rows with cancellable full listings, no20,000-item rejection. File/Fast queue/wire/resume logic unchanged. Version/About3.0.11 for corrected local release. LF-03 tests running in exec session30743; logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017\source, outputs/.build/large-folders. Test fixtures grow beyond65,535 entries; this is synthetic filesystem data, not user's selected folder. No Android changes/install/push.
+LF-01/02 implemented: removed every MaxEntries guard/Take limit from FolderArchive; full enumeration remains cancellation-aware in scan and final directory verification. Metadata arrays and ZIP central directory are proportional to entries; no disk manifest added without measured need. Shared AttachmentPicker now uses virtual rows with cancellable full listings, no20,000-item rejection. File/Fast queue/wire/resume logic unchanged. Version/About3.0.11 for corrected local release. LF-03 tests running in exec session30743; logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017\source, output/.build/large-folders. Test fixtures grow beyond65,535 entries; this is synthetic filesystem data, not user's selected folder. No Android changes/install/push.
 
 ## Large-folder execution — 2026-10-17 22:10 Asia/Jerusalem
 
-User explicitly authorized “remove it”. LF-01/02 in progress, LF-03 next. Remove10,000-entry archive and20,000-item picker rejections; retain mode/size/depth/link/change/lifetime guards. Use virtual ListView rows for picker, cancellable enumeration for archive. Existing ZIP central directory and archive metadata remain proportional to entry count; measure >65,535-entry run before considering disk-backed manifest complexity. Package corrected Windows3.0.11 as continuation of the just-delivered release; preserve3.0.10. Android unchanged. No process owned yet; logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017, outputs/.build/large-folders.
+User explicitly authorized “remove it”. LF-01/02 in progress, LF-03 next. Remove10,000-entry archive and20,000-item picker rejections; retain mode/size/depth/link/change/lifetime guards. Use virtual ListView rows for picker, cancellable enumeration for archive. Existing ZIP central directory and archive metadata remain proportional to entry count; measure >65,535-entry run before considering disk-backed manifest complexity. Package corrected Windows3.0.11 as continuation of the just-delivered release; preserve3.0.10. Android unchanged. No process owned yet; logs D:\BuildCache\logs\LAN-Messenger\large-folders-20261017, output/.build/large-folders.
 
 ## Current follow-up — large-folder entry count, 2026-10-17 22:09 Asia/Jerusalem
 
@@ -153,11 +153,11 @@ Get-Content windows/AttachmentPicker.cs
 Get-Content tests/FolderSend/Program.cs
 ```
 
-After explicit start, execute LF-01 before running builds. Focused test entry point `.\tests\FolderSend\run.ps1`; logs `D:\BuildCache\logs\LAN-Messenger\<phase>`. Actual build/release outputs under `D:\Projects AI\LAN-Messenger\outputs`; dedicated runtime publish config windows/NuGet.Release.Config. Shared caches D:\BuildCache (Gradle gradle-user-home, AndroidSDK android-sdk), unused for Windows-only work. Preserve existing dirty changes and signing material.
+After explicit start, execute LF-01 before running builds. Focused test entry point `.\tests\FolderSend\run.ps1`; logs `D:\BuildCache\logs\LAN-Messenger\<phase>`. Actual build/release outputs under `D:\Projects AI\LAN-Messenger\output`; dedicated runtime publish config windows/NuGet.Release.Config. Shared caches D:\BuildCache (Gradle gradle-user-home, AndroidSDK android-sdk), unused for Windows-only work. Preserve existing dirty changes and signing material.
 
 ## FINAL release checkpoint — 2026-10-17 22:03 Asia/Jerusalem
 
-R310-01..04 complete. Ready local artifacts under `D:\Projects AI\LAN-Messenger\outputs`:
+R310-01..04 complete. Ready local artifacts under `D:\Projects AI\LAN-Messenger\output`:
 
 - `LanMessenger-3.0.10-Windows.zip` — 64,894,151 bytes,288 entries, SHA2564E50AE6812FB3627EB9122B104ECDB6EBE229FF9727201CA45D6751748C23609.
 - `LanMessenger-3.0.10-Source.zip` — 186,250,563 bytes,427 entries, SHA25658A7E13BAE0DAB206FA061E9CA6FAF255634223F83606D5E8E861AE77A2EB254.
@@ -185,7 +185,7 @@ Set-Location 'D:\Projects AI\LAN-Messenger\source'
 dotnet publish windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile windows/NuGet.Release.Config -p:PublishSingleFile=false -p:PublishTrimmed=false -o 'D:\Projects AI\LAN-Messenger\outputs\LanMessenger-3.0.10-Windows'
 ```
 
-Do not run over shipped release output without first saving it and selecting a new output directory. After publish include approved native DLL and WEBRTC-NOTICE/VERSIONS from verified input, plus release README/notes/manifest. Base native hash5405FF31F0ABAF74E08033A6A8FAB51CD557E52D7DE9B19CE7510D09C1B4EA7A; source archive contains pinned SDK package and native build script for rebuilding. Published .NET DLL E4706F84CDD836F17CD67940380804F5D1C6EDFBC3EFA157C83F375606DB384C. Exact tests: build tests/FolderSend, replace only test output LanMessenger.dll with published assembly, compare hashes, then run FolderSend.dll with isolated outputs/.build/release-3.0.10/evidence. Existing focused script by itself tests a fresh source build, not necessarily the exact published binary.
+Do not run over shipped release output without first saving it and selecting a new output directory. After publish include approved native DLL and WEBRTC-NOTICE/VERSIONS from verified input, plus release README/notes/manifest. Base native hash5405FF31F0ABAF74E08033A6A8FAB51CD557E52D7DE9B19CE7510D09C1B4EA7A; source archive contains pinned SDK package and native build script for rebuilding. Published .NET DLL E4706F84CDD836F17CD67940380804F5D1C6EDFBC3EFA157C83F375606DB384C. Exact tests: build tests/FolderSend, replace only test output LanMessenger.dll with published assembly, compare hashes, then run FolderSend.dll with isolated output/.build/release-3.0.10/evidence. Existing focused script by itself tests a fresh source build, not necessarily the exact published binary.
 
 ## Windows 3.0.10 release — active checkpoint 2026-10-17 21:58 Asia/Jerusalem
 
@@ -194,11 +194,11 @@ User explicitly requested “make a new release”; execute packaging now, Windo
 | Task | Platform | Status | Dependencies | Notes | Acceptance / testing |
 |---|---|---|---|---|---|
 | R310-01 Identity / publish inputs | Windows | Complete | User release request | Set project/About3.0.10; locate approved native/notices and runtime packs | Identity3.0.10, input hashes recorded |
-| R310-02 Publish portable x64 | Windows | Complete | R310-01 | Bundled .NET; preserve managed/native assets; outputs/LanMessenger-3.0.10-Windows | Publish exit0 and complete dependencies/runtimeconfig |
+| R310-02 Publish portable x64 | Windows | Complete | R310-01 | Bundled .NET; preserve managed/native assets; output/LanMessenger-3.0.10-Windows | Publish exit0 and complete dependencies/runtimeconfig |
 | R310-03 Verify exact package | Windows | Complete | R310-02 | Focused39 checks against published assembly, native checks, isolated offline startup | Version/hash/native/startup evidence; physical acceptance separate |
 | R310-04 Archive/checkpoint | Windows | Complete | R310-03 | ZIP, SHA256, release notes and source snapshot without .private/logs/test data; local save only | Extracted ZIP hashes match, private exclusion, statuses current |
 
-Build environment: source D:\Projects AI\LAN-Messenger\source, PowerShell7.6.5, pinned .NETSDK9.0.305; NuGet.Config vendored feed/cache outputs/.build/nuget unchanged. New runtime packages may be acquired from official NuGet with command-scoped source, no global feed change. Logs D:\BuildCache\logs\LAN-Messenger\release-3.0.10-20261017. Shared cache root D:\BuildCache (Gradle/AndroidSDK unused). Actual release outputs D:\Projects AI\LAN-Messenger\outputs. No owned build processes yet; unrelated dirty tree preserved.
+Build environment: source D:\Projects AI\LAN-Messenger\source, PowerShell7.6.5, pinned .NETSDK9.0.305; NuGet.Config vendored feed/cache output/.build/nuget unchanged. New runtime packages may be acquired from official NuGet with command-scoped source, no global feed change. Logs D:\BuildCache\logs\LAN-Messenger\release-3.0.10-20261017. Shared cache root D:\BuildCache (Gradle/AndroidSDK unused). Actual release outputs D:\Projects AI\LAN-Messenger\output. No owned build processes yet; unrelated dirty tree preserved.
 
 # Unified file/folder attachments — Windows
 
@@ -279,8 +279,8 @@ Get-Content PLAN-SEND-FOLDER.md
 & .\tests\FolderSend\run.ps1
 ```
 
-Global cache policy: `D:\BuildCache`, Gradle `D:\BuildCache\gradle-user-home`, AndroidSDK `D:\BuildCache\android-sdk`; not used for Windows build. New logs live under `D:\BuildCache\logs\LAN-Messenger`. Release outputs `D:\Projects AI\LAN-Messenger\outputs`; preserve private signer and exclude .private from source archives. No phone is a substitute for any required emulator gate when Android work is resumed.
+Global cache policy: `D:\BuildCache`, Gradle `D:\BuildCache\gradle-user-home`, AndroidSDK `D:\BuildCache\android-sdk`; not used for Windows build. New logs live under `D:\BuildCache\logs\LAN-Messenger`. Release outputs `D:\Projects AI\LAN-Messenger\output`; preserve private signer and exclude .private from source archives. No phone is a substitute for any required emulator gate when Android work is resumed.
 
 ### Release publish checkpoint
 
-R310-01/02 complete: csproj Version and About AppVersion now3.0.10. Self-contained win-x64 publish succeeded with includedFrameworks9.0.9 and native assets copied from verified previous portable. Native input SHA2565405FF31F0ABAF74E08033A6A8FAB51CD557E52D7DE9B19CE7510D09C1B4EA7A, full WEBRTC notices retained; existing native integration138/138 PASS (native-input-check.log). Original --source CLI attempt failed NU1301 (URL normalized as local source), corrected to explicit temporary NuGet.Release.Config under outputs/.build/release-3.0.10 with absolute vendored+official NuGet sources. No global feed change. Publish retry log publish-2.log exit0, one existing CS1998. Actual outputs/LanMessenger-3.0.10-Windows includes bundled coreclr/hostfxr. Published EXE FileVersion3.0.10.0, app DLL E4706F84CDD836F17CD67940380804F5D1C6EDFBC3EFA157C83F375606DB384C. R310-03 next: test exact published assembly and isolated offline host startup; no owned publish/native process remains. No Android build/install.
+R310-01/02 complete: csproj Version and About AppVersion now3.0.10. Self-contained win-x64 publish succeeded with includedFrameworks9.0.9 and native assets copied from verified previous portable. Native input SHA2565405FF31F0ABAF74E08033A6A8FAB51CD557E52D7DE9B19CE7510D09C1B4EA7A, full WEBRTC notices retained; existing native integration138/138 PASS (native-input-check.log). Original --source CLI attempt failed NU1301 (URL normalized as local source), corrected to explicit temporary NuGet.Release.Config under output/.build/release-3.0.10 with absolute vendored+official NuGet sources. No global feed change. Publish retry log publish-2.log exit0, one existing CS1998. Actual output/LanMessenger-3.0.10-Windows includes bundled coreclr/hostfxr. Published EXE FileVersion3.0.10.0, app DLL E4706F84CDD836F17CD67940380804F5D1C6EDFBC3EFA157C83F375606DB384C. R310-03 next: test exact published assembly and isolated offline host startup; no owned publish/native process remains. No Android build/install.

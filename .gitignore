@@ -10,10 +10,14 @@ tests/**/obj/
 *.keystore
 .packages-cache/
 .private/
+.ai-planner/
+.claude/
+tools/
+outputs/
+outputs/
+*.log
 hs_err_pid*.log
 __pycache__/
-# Build scratch. Real release artifacts live outside the repo, in D:\LAN-Messenger\outputs, so
-# nothing under these directories is ever source. tests/.build/ is javac output and AAR expansion
-# (over a thousand files); the repo-local outputs/ held only a stray test log.
+# Build scratch. Release artifacts and build/test history live outside this Git repository in
+# D:\Projects AI\LAN-Messenger\outputs. tests/.build/ is generated output and is not source.
 tests/.build/
-outputs/

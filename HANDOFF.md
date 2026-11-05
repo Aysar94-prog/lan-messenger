@@ -366,7 +366,7 @@ Other traps that cost real time here, all still live:
 ```
 jdk  C:\Program Files (x86)\Android\openjdk\jdk-17.0.14\bin\javac.exe
 jar  C:\Program Files (x86)\Android\android-sdk\platforms\android-34\android.jar
-aar  D:\LAN-Messenger\outputs\.build\aar-cache\webrtc-150.7871.01\classes.jar
+aar  D:\Projects AI\LAN-Messenger\outputs\.build\aar-cache\webrtc-150.7871.01\classes.jar
 adb  C:\Program Files (x86)\Android\android-sdk\platform-tools\adb.exe
 callers  192.168.1.5:5555 (SM-ultraaysar, callee)
          R8YY80A8VLB    (SM-A075F,     caller, peer 051e89aa-bab6-4f09-8392-a6b9674d461e)

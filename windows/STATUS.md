@@ -1,3 +1,85 @@
+2026-10-21 18:04 +03:00 Codex — RELEASE3.1 BOTH COMPLETE, local packages ready.
+Windows3.1 self-contained x64 ZIP64,900,706 bytes; Android3.1/code108 universal APK23,192,648 bytes, original signer confirmed. Source snapshot186,333,057 bytes. Outputs: ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, RELEASE-NOTES-3.1.md and SHA256SUMS-3.1.txt.
+Builds and release gates PASS: Windows exact final assembly UI exit0, summary/storage and published folder2/2; folder suite44/44; Android source/API/80000 scheduling; metadata/signatures/all4ABIs; bundled runtime/native inventory; every ZIP entry hash/CRC and source private/build exclusions. Package verification windows288/source454 entries, status passed. One existing Windows CS1998 warning.
+Final DLL86d00c0ccdf839ef1abb5f19f1131e01de07c19a81693055fc84b5955987a6a1. Earlier full project suite and physical/emulator performance evidence remain applicable; 3.1 changes only version metadata/docs. No new production install, paired real call or clean-VM acceptance; original apps/data/key and previous release files preserved. No owned process, commit or push.
+Release manifest ../outputs/.build/release-3.1/release-manifest.json; logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. No work pending. Reproduction/environment commands in following checkpoint and PLAN-RELEASE-3.1.md; archive snapshot precedes this final postlude only. Exact source application inputs are captured in release-manifest.json.
+
+2026-10-21 18:03 +03:00 Codex — RELEASE3.1 Both verified; archive integrity gate IN PROGRESS.
+Current local releases: Windows3.1 self-contained x64/.NET9.0.9; Android3.1/code108 universal original signer. Application version/About metadata updated; no new feature or protocol/store change beyond completed performance work.
+Builds PASS (Windows existing CS1998 warning). Source Folder44/44, exact final published folder2/2 (65540 ZIP64 entries), summaries/pages/storage failure/recovery/interruption/ACK and complete UI PASS. Android full-source Java/API/pages/80000 coalescing checks PASS. Final UI exit0/DLL86d00c0c in ../outputs/.build/release-3.1/ui-final/process.json. Prior full-suite/phone+emulator acceptance remains applicable to unchanged app logic; no new3.1 production install/paired call/clean-VM acceptance.
+Archive/checksum command: python -X utf8 '../outputs/.build/release-3.1/package-release.py' from source. Outputs ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, SHA256SUMS-3.1.txt, RELEASE-NOTES-3.1.md. Result ../outputs/.build/release-3.1/release-manifest.json and logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021/package-verification.json.
+Environment PS7/SDK9.0.305/JDK17.0.14, Android SDK D:/BuildCache/android-sdk, Gradle home D:/BuildCache/gradle-user-home; build logs contain exact publish/Android validation results. Reproduce Android: ./android/build.ps1 -SdkRoot D:/BuildCache/android-sdk -VersionName 3.1 -VersionCode 108 -BuildRoot ../outputs/.build/release-3.1/android (existing APK refuses overwrite). Windows: dotnet publish windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/LanMessenger-3.1-Windows.
+No owned process remains. Old packages/installed apps/data/key/branch/remotes retained; no commit/push. Source ZIP captures this checkpoint just before archive result postlude. Plan PLAN-RELEASE-3.1.md; details RELEASE-NOTES-3.1.md. Older entries are historical.
+
+2026-10-21 18:00 +03:00 Codex — RELEASE3.1 Both builds VERIFIED; packaging IN PROGRESS.
+Windows self-contained9.0.9 publish PASS (one existing CS1998 warning); Android universal3.1/code108 signed APK PASS, original3.0.9 certificate matches. Folder44/44, exact published Windows summary/storage, Android full-source/API/80000 scheduling checks PASS. Exact published Windows UI running; process/owned PID in ../outputs/.build/release-3.1/ui/process.json.
+Application logic hashes unchanged from final successful full suite; release changes metadata/docs only.
+Next: inspect UI exit, verify ZIP/source/checksums and finish release notes. Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021. Plan PLAN-RELEASE-3.1.md.
+
+2026-10-21 17:57 +03:00 Codex — RELEASE3.1 Both IN PROGRESS.
+Authorized local release; metadata3.1/Android108 set, original signer retained.
+Plan PLAN-RELEASE-3.1.md. Builds/tests/packaging pending; no production installation/push.
+Logs D:/BuildCache/logs/LAN-Messenger/release-3.1-20261021; staging ../outputs/.build/release-3.1.
+
+2026-10-21 16:52 Asia/Jerusalem Codex — PERFORMANCE EXECUTION CLOSED, VERIFIED.
+P02 summaries/P05 bounded pages and P03a serialized snapshot persistence implemented.
+Readers see committed state during disk I/O; original mutation aliases restored for
+rollback; ACK order retained. Cold page scans run outside the reader gate.
+Final full suite exit0 (final-complete-tests/process.json); Windows UI complete,
+CallUi11/11. Storage ordering/fault/interruption/recovery/ACK tests PASS. Direct Release
+build PASS; FolderSend44/44 and four exact10k/65,540-file ZIP File/Fast hashes PASS.
+100k warm render443->28ms p50; gate wait p95 86.879->0.001ms; live managed30.109->29.049MB.
+Transient process peaks are reported, not hidden. Physical final File/Fast4/4 hashes PASS.
+Folder/transfer stages profiled; guards, buffers and RAW/security retained. No format,
+wire/native codec/version/release/production install/commit/push change. P03b deferred
+by approved rollback gate. No owned process remains. Final evidence/commands/hashes in
+PROJECT_STATUS.md, PLAN-PERFORMANCE.md and tests/Performance/README.md. Older entries below
+are historical and do not override this completed checkpoint.
+
+2026-10-21 16:28 Asia/Jerusalem Codex — approved performance changes VERIFIED; closure measurements finishing.
+P02 summaries, P05 bounded pages (cold scans outside gate), P03a serialized immutable
+snapshot persistence with committed read view and original rollback aliases implemented.
+Full project suite PASS16:05, Windows UI complete, CallUi11/11. Expanded storage ordering,
+visibility, temp/backup failure, interruption/recovery and no-premature-ACK tests PASS.
+100k traffic gate wait p95 86.879->0.001ms; warm render443.401->28.141ms p50;
+after-GC managed live memory30.109->29.049MB. Original5/46/112 fixtures/RESULT/PAGE PASS.
+Final unprofiled physical File/Fast4 hashes PASS. Folder guards/format/RAW retained;
+final44-case folder rerun/first-payload timings in progress, session20672. No native
+call-path, wire, store-format, app-version, release, commit or push change. Prior status
+entries below are historical; current shared checkpoint is PROJECT_STATUS.md.
+
+2026-10-21 14:03 Asia/Jerusalem Codex — performance source changes VERIFIED WITH BASELINE UI BLOCKER.
+P02 derived list summaries + P05 bounded recent pages implemented; no persisted index.
+New APIs match legacy queries across10 states/page limits and failed-save rollback.
+Synthetic100k single-chat render118->39ms p50 (before/after P05); original5/46/112
+fixtures/RESULT/PAGE rerun exit0, cards5/10/10 and images0/6/10 preserved.
+Build PASS; FolderSend44 PASS, WindowsCallUi11 PASS, physical File/Fast8MiB send/receive
+SHA2564/4 PASS. Final full suite incomplete at recording-to-tray test after all prior
+shared/core/interop/Offline suites; baseline saved assembly reproduces same stall.
+Owned test processes stopped, no owned process remains. No storage format/ACK/wire/
+folder protocol/native bridge/release/production install/commit/push change.
+P03a natural contention/transaction gate and other profiling remain open; see
+PLAN-PERFORMANCE.md final outcomes and PROJECT_STATUS.md exact resume/environment.
+Logs D:\BuildCache\logs\LAN-Messenger\performance-20261021; outputs sibling
+outputs\.build\performance-20261021. Current packaged Windows3.0.11 retained.
+
+2026-10-21 Asia/Jerusalem Codex — approved performance plan Windows execution.
+P02 implemented: one derived conversation activity/unread snapshot replaces repeated
+per-contact Messages/Unread scans. No persisted cache or second message index.
+Windows10-state focused legacy-query equivalence PASS; .NET9.0.305 build PASS.
+Initial100k/100-contact synthetic list p50=374ms ->34ms, render382ms ->40ms;
+later allocation-reduction revision builds/checks PASS, final timing recheck pending.
+These are synthetic desktop results, not physical LAN or application-release claims.
+Folder harness44 PASS including10k/65540-entry ZIP64, cancellation/junction/source/
+cleanup and File/Fast restart/resume/hash. No redundant safety checks removed or
+competing direct-folder design introduced. Initial full suite failed group departure
+stress; final-source rerun85286 running (passed that point), no full-suite pass yet.
+Persistence/ACK/wire/File-Fast policy unchanged; P03a audit and profiling remain open.
+Current shipped3.0.11 retained; no release/install/commit/push. Plan/status details:
+PLAN-PERFORMANCE.md and PROJECT_STATUS.md; commands tests/Performance/README.md.
+Logs D:\BuildCache\logs\LAN-Messenger\performance-20261021; outputs sibling
+outputs\.build\performance-20261021. Existing unrelated working changes preserved.
+
 2026-10-17 22:36 Asia/Jerusalem Codex — direct folder streaming PLANNED ONLY
 User wants SubnetDesk-style transfer in LAN. DF-01..10 plan in PLAN-SEND-FOLDER.md:
 Windows sender/receiver first, individual files/relative paths/empty dirs, adaptive zstd
@@ -22,7 +104,7 @@ Resume PLAN-SEND-FOLDER.md. Next practical check: receiving device Online on sam
 and current peer address; do not alter Public rules as an assumed Private-WiFi fix.
 
 2026-10-17 22:27 Asia/Jerusalem Codex — firewall diagnosis update
-Actual running PID12736 is outputs/LanMessenger-3.0.10-Windows/LanMessenger.exe,
+Actual running PID12736 is output/LanMessenger-3.0.10-Windows/LanMessenger.exe,
 not3.0.11. No TCP43872 listener; no UDP43871 endpoint observed. No app/rule/profile
 changes made. Wi-Fi Private and Private firewall disabled; Public-only exact3.0.11
 TCP/UDP block rules exist but cannot establish cause on Private Wi-Fi. Specific failure
@@ -100,7 +182,7 @@ No owned processes remain. Source snapshot freezes code before this final status
 postlude; released application source bytes verified exact. Full evidence/logs:
 D:\BuildCache\logs\LAN-Messenger\release-3.0.10-20261017\package-verification.json.
 Resume: Get-Content PLAN-SEND-FOLDER.md; release work complete, SF-07 physical
-acceptance optional next. Run extracted outputs\LanMessenger-3.0.10-Windows\LanMessenger.exe
+acceptance optional next. Run extracted output\LanMessenger-3.0.10-Windows\LanMessenger.exe
 after exiting old app; existing user data preserved. One canonical source retained.
 
 2026-10-17 22:03 Asia/Jerusalem Codex — Windows3.0.10 portable RELEASE CREATED
@@ -125,7 +207,7 @@ Existing Attach/File and Fast file share a file/folder picker; no separate Folde
 Folders ZIP through chosen mode only: normal encrypted copy vs Fast retained RAW source;
 ordinary sources and wire unchanged. Android implementation deferred/unchanged.
 Final focused suite39/39 PASS, native exit0; build passed (one existing CS1998).
-Logs D:\BuildCache\logs\LAN-Messenger\send-folder-20261017\final-2; outputs/evidence
+Logs D:\BuildCache\logs\LAN-Messenger\send-folder-20261017\final-2; output/evidence
 D:\Projects AI\LAN-Messenger\outputs\.build\send-folder. Actual loopback TLS/RAW,
 sender restart, cancelled Fast block/receiver restart/resume/hash/cleanup verified.
 Broader WindowsUi40 PASS markers then stalled at unrelated microphone section; owned
@@ -159,7 +241,7 @@ explicit start. No application changes, builds or runtime installation performed
 
 2026-10-12 CURRENT SCOPE: LAN Messenger only; SubnetDesk has been separated by the
 user and its records below are historical. Latest LAN Messenger Windows portable is
-3.0.9: D:\LAN-Messenger\outputs\LanMessenger-3.0.9-Windows.zip. Requested output cleanup
+3.0.9: D:\Projects AI\LAN-Messenger\outputs\LanMessenger-3.0.9-Windows.zip. Requested output cleanup
 was blocked by command execution policy; artifacts have not been deleted.
 
 2026-10-09 FINAL separate Helper1.3.8/build87 built/packaged, not installed/paired accepted.
@@ -184,7 +266,7 @@ to machine87: human must close/uninstall only private old Helper then approve MS
 app settings preserved, other profiles' old installations not swept. No install or
 runtime switch performed; previously user/external installed86 verified read-only.
 Portable5960F3E5...282AD018/source3D2A19E2...DA9A86F7/private1250 entries PASS, checksums/
-release/acceptance in outputs/SubnetDesk-helper-cm. Unsigned/VC++ x64 runtime prerequisite;
+release/acceptance in output/SubnetDesk-helper-cm. Unsigned/VC++ x64 runtime prerequisite;
 real installation/shortcut/repair/uninstall and peer file password/code/manual Accept/
 Deny/timeout/cancel/active-job acceptance pending. Local commits only/no push. Earlier
 audible voice/buzz/device checks and Android warning are not declared resolved here.
@@ -204,7 +286,7 @@ equal-public-version ICE61 allowed after narrow validator fix; initial warning-g
 failure documented. Seven neutral font notices retained. MSI85->86 upgrade detection
 enabled; logical rollback within public1.3.7 cannot be blocked, do not reinstall85 over86.
 Portable1965EED0...6782A6E5/sourceC65C94E4...92597786/private gate1240 entries PASS.
-Release/acceptance/checksums in outputs/SubnetDesk-helper-cm; local commits only. Original
+Release/acceptance/checksums in output/SubnetDesk-helper-cm; local commits only. Original
 apps/config/service untouched, no MSI installation/runtime switch. Actual two-PC/manual/
 code/password saved reconnect and MSI upgrade/repair/uninstall remain pending.
 
@@ -280,7 +362,7 @@ repaired process-locally, reused exact rebuilt native(Cargo1.59s).36 selected na
 wire/hash + fresh runner CTest2 PASS. Portable file1.3.5+83 EXEEC2FCCC0...8A9E792,
 DLL1CE28159...CFB7F592 exact final-native match. ZIP9DE936FA...739AE7E; corresponding
 source2787bf3/ZIP2A1E23E2...8EAC6DB4/private gate1223 entries PASS. Full hashes/release
-notes/acceptance checklist in outputs/SubnetDesk-helper-cm. Old82PID25660/listener21118
+notes/acceptance checklist in output/SubnetDesk-helper-cm. Old82PID25660/listener21118
 still running/no established session, settings/auth dialog needs human close; computer-use
 denies auth/security/permission automation. Actual83 main code/password settings/manual/
 paired chat/ring acceptance open. Original service Stopped/Auto/installed app untouched.
@@ -347,8 +429,8 @@ errors, one pre-existing benign warning. Full `tests/run.ps1`: passed through ev
 hasn't updated to a version that supports it") than it has on prior runs of this same unmodified
 test file — consistent with the already-documented pre-existing, flaky, unrelated failure in this
 one test (no suite here touches calls, `CallSettings`, or connection-mode UI), not a regression
-from this change. Published `outputs/LanMessenger-3.0.9-Windows.zip` (manifest
-`outputs/SHA256SUMS-Windows-3.0.9.txt`); not installed/device-accepted by this session beyond the
+from this change. Published `output/LanMessenger-3.0.9-Windows.zip` (manifest
+`output/SHA256SUMS-Windows-3.0.9.txt`); not installed/device-accepted by this session beyond the
 Android side's own confirmed retest. No push.
 
 2026-10-08 latest separate SubnetDesk: chat-only80 build/package PASS, not switched;
@@ -436,7 +518,7 @@ local answer tombstone prevents stale sync restarting; mute/cancel/disconnect/ti
 stop actual audio. Helper4e4ba6a local commit; no push. Frozen-source Windows frontend build79
 PASS132.1s, Flutter73/73 and CTest2/2 PASS. New folder/binary ZIP/source ZIP complete;1199-entry
 source/private gate pass. FileVersion1.3.3+79, backend remains1.3.3 with verified unchanged
-DLL hash. See outputs/SubnetDesk-helper-cm/RELEASE-1.3.3-BUILD79.md and hash manifest.
+DLL hash. See output/SubnetDesk-helper-cm/RELEASE-1.3.3-BUILD79.md and hash manifest.
 NOT switched: main25332 still on78; user's repeated no-sound call during build also tested78,
 not79. Await session-safe user direction and real audible acceptance. Android APK/signing,
 frozen78 artifacts, installed service/files and LAN Messenger code/wire/parity unchanged.
@@ -494,7 +576,7 @@ survives5s/reaches Flutter FFI cm; idle no-client probe later closes consistent 
 Incoming-session native panel/fold/chat/audio NOT accepted; user phone reconnect requested.
 Old installed files/service startup unchanged; service Stopped/Auto. No Android/LAN Messenger
 code or wire changes. New binary/corresponding-source archives complete under
-outputs/SubnetDesk-helper-cm; source commit2aa0dc7 plus pinned sources;1180-entry private gate pass.
+output/SubnetDesk-helper-cm; source commit2aa0dc7 plus pinned sources;1180-entry private gate pass.
 
 2026-10-08 SubnetDesk actual incoming dock acceptance FAILED with the new receiver active.
 Android .51 session Established on candidate PID1896/.12:21118; no --cm process persists.
@@ -511,12 +593,12 @@ Candidate restarted as PID1896; TCP21118 ownership verified at the candidate pat
 main-window handle exists. Incoming-session dock, fold/unfold, paired chat and audible Voice
 NOT accepted yet; phone reconnect requested. Automatic startup remains, so a Windows reboot
 may restore the original backend. No version bump or installed release replacement.
-Evidence: outputs/SubnetDesk-helper-cm/checks/stop-old-backend.log and continuation plan.
+Evidence: output/SubnetDesk-helper-cm/checks/stop-old-backend.log and continuation plan.
 
 2026-10-08 separate SubnetDesk helper candidate built: all 16 native packages, full-feature Rust
 DLL (flutter,software-update,hwcodec,vram), Flutter Windows Release and auxiliary DLLs succeed.
 Rust policy 2/2; full Flutter suite 53/53; isolated-data CLI startup exit0/version1.3.0.
-Candidate in `D:/LAN-Messenger/outputs/SubnetDesk-helper-cm/Windows-x64-v1.3.0-cm-dock`.
+Candidate in `D:/Projects AI/LAN-Messenger/outputs/SubnetDesk-helper-cm/Windows-x64-v1.3.0-cm-dock`.
 Graphical CM, paired chat/audio, DPI and service behavior NOT accepted yet. Existing original
 service remains Running/Auto at C:/Program Files/SubnetDesk/SubnetDesk.exe --service; not stopped
 or replaced. A session-safe, user-approved backend handoff is required before paired testing.
@@ -535,8 +617,8 @@ protocol, Android code and installed SubnetDesk executable unchanged. See
 
 2026-10-06 user-requested test-candidate package 3.0.6, packaging the call-window restyle
 follow-up below: `<Version>` bumped to 3.0.6, published framework-dependent via `dotnet publish -c
-Release`. 0 errors. Zipped as `outputs/LanMessenger-3.0.6-Windows.zip` (7,584,082 bytes; manifest
-`outputs/SHA256SUMS-Windows-3.0.6.txt`). Not device-tested.
+Release`. 0 errors. Zipped as `output/LanMessenger-3.0.6-Windows.zip` (7,584,082 bytes; manifest
+`output/SHA256SUMS-Windows-3.0.6.txt`). Not device-tested.
 
 2026-10-06 call-window restyle follow-up (source only, not packaged yet): the earlier navy/blue
 pill-button restyle only reached `Program.cs`'s main toolbar; `CallView.cs`'s own buttons (Hang
@@ -549,8 +631,8 @@ errors. Not yet packaged.
 
 2026-10-06 user-requested test-candidate package 3.0.5, packaging the frame-validator fix below:
 `<Version>` bumped to 3.0.5, published framework-dependent via `dotnet publish -c Release`. 0
-errors. Zipped as `outputs/LanMessenger-3.0.5-Windows.zip` (7,583,866 bytes; manifest
-`outputs/SHA256SUMS-Windows-3.0.5.txt`). Not device-tested.
+errors. Zipped as `output/LanMessenger-3.0.5-Windows.zip` (7,583,866 bytes; manifest
+`output/SHA256SUMS-Windows-3.0.5.txt`). Not device-tested.
 
 2026-10-06 trusted/regular call frame-validator fix: mirrors the same-day Android fix.
 `CallVideoProtocol.cs`'s v2 INVITE validator required an exact key set (`caller`,`callee`,`media`),
@@ -561,8 +643,8 @@ records, 0 Android/Windows diffs, three new rows for this exact case). Not yet p
 
 2026-10-06 user-requested test-candidate package 3.0.4, packaging the trusted/regular prompt
 bugfix below: `<Version>` bumped to 3.0.4, published framework-dependent via `dotnet publish -c
-Release`. 0 errors. Zipped as `outputs/LanMessenger-3.0.4-Windows.zip` (7,583,799 bytes; manifest
-`outputs/SHA256SUMS-Windows-3.0.4.txt`). Not device-tested.
+Release`. 0 errors. Zipped as `output/LanMessenger-3.0.4-Windows.zip` (7,583,799 bytes; manifest
+`output/SHA256SUMS-Windows-3.0.4.txt`). Not device-tested.
 
 2026-10-06 trusted/regular prompt bugfix (source only, not packaged yet): mirrors the same-day
 Android fix. `StartCallToSelected()` checked `engine.TrustedCallMask(peerId)` (grants this device
@@ -575,8 +657,8 @@ before deciding whether to show the prompt (`ConfirmTrustedCall`, extracted into
 2026-10-06 user-requested test-candidate package 3.0.3, packaging the per-call trusted/regular
 choice below: `<Version>` bumped to 3.0.3, published framework-dependent via `dotnet publish -c
 Release`. 0 errors, one pre-existing unrelated warning. Zipped as
-`outputs/LanMessenger-3.0.3-Windows.zip` (7,583,569 bytes; manifest
-`outputs/SHA256SUMS-Windows-3.0.3.txt`). Not device-tested; needs a real paired call against the
+`output/LanMessenger-3.0.3-Windows.zip` (7,583,569 bytes; manifest
+`output/SHA256SUMS-Windows-3.0.3.txt`). Not device-tested; needs a real paired call against the
 matching Android 3.0.3 build before acceptance.
 
 2026-10-06 per-call trusted/regular choice (source only, not packaged yet): mirrors the same-day
@@ -596,8 +678,8 @@ against the matching Android change (see android/STATUS.md) before acceptance.
 framework-dependent via `dotnet publish -c Release` (requires .NET Desktop Runtime 9, same shape
 as every prior Windows release — not the one-off self-contained portable bundling 3.0.0 used).
 0 errors, one pre-existing unrelated warning. Zipped as
-`outputs/LanMessenger-3.0.1-Windows.zip` (7,582,902 bytes; manifest
-`outputs/SHA256SUMS-Windows-3.0.1.txt`). Not run on this machine beyond the build itself; no
+`output/LanMessenger-3.0.1-Windows.zip` (7,582,902 bytes; manifest
+`output/SHA256SUMS-Windows-3.0.1.txt`). Not run on this machine beyond the build itself; no
 device acceptance claim.
 
 2026-10-06 UI pass (source only, not a release, not re-packaged): (1) conversation action
@@ -1161,10 +1243,10 @@ calls yet):
 Rebuilt (`dotnet build -c Release`, 0 errors) and republished over the existing 2.2.42 package —
 no version bump each time, since these correct a just-shipped release rather than add a feature.
 Two successive rebuilds happened under this same entry (bug 1 + first ringtone attempt, then the
-ringtone replacement above); only the final zip exists on disk: `outputs/LanMessenger-Windows-
+ringtone replacement above); only the final zip exists on disk: `output/LanMessenger-Windows-
 2.2.42.zip` (7,210,458 bytes, SHA-256
 `a3975ac0acff78a3c59dbd64a6c6985f25a70f2307155e2fd7a1cdffff6f0d87`), manifest updated at
-`outputs/SHA256SUMS-Windows-2.2.42.txt`. Full `tests/run.ps1` suite passed clean (exit 0) against
+`output/SHA256SUMS-Windows-2.2.42.txt`. Full `tests/run.ps1` suite passed clean (exit 0) against
 the intermediate build (bug 1 fix); the final ringtone-replacement build was not separately
 re-run through the full suite since `CallRingtone.cs`/`ChatWindowCalls.cs` have no automated
 coverage either way (no WinForms UI test exists yet for calls) — a clean `dotnet build` is the
@@ -1187,9 +1269,9 @@ own independent counter. `windows/LanMessenger.csproj`'s `<Version>` and `Progra
 including the native Windows UI suite, with no recurrence of the `group_membership.py` flake on
 this run. Published framework-dependent via `dotnet publish -c Release` (requires .NET Desktop
 Runtime 9, no self-contained bundling), matching the shape of every prior Windows release.
-Zipped flat (no parent folder) as `outputs/LanMessenger-Windows-2.2.42.zip` (7,209,116 bytes,
+Zipped flat (no parent folder) as `output/LanMessenger-Windows-2.2.42.zip` (7,209,116 bytes,
 SHA-256 `5e26794554fbcc868fdd9907df248518e2030d14ac9b2978fd14a4f6317ed3a6`), manifest at
-`outputs/SHA256SUMS-Windows-2.2.42.txt`.
+`output/SHA256SUMS-Windows-2.2.42.txt`.
 
 Manual two-device physical acceptance of this exact packaged build remains Pending — the live
 cross-platform call test below was run against the unpackaged `dotnet build` output via the
@@ -1330,9 +1412,9 @@ capability (group ownership transfer, 2.0.1 carryover) is unchanged.
 
 `dotnet build windows/LanMessenger.csproj -c Release` passed (0 errors, the one pre-existing
 benign `CS1998` warning in `ChatWindowVoice.cs` noted above). Published framework-dependent via
-`dotnet publish -c Release -o outputs/LanMessenger-Windows-2.2.0` (matching every prior Windows
-release's shape — requires .NET Desktop Runtime 9) and zipped: `outputs/LanMessenger-Windows-2.2.0.zip`
-(2,849,138 bytes, SHA-256 `40a7f09b…`; manifest: `outputs/SHA256SUMS-Windows-2.2.0.txt` —
+`dotnet publish -c Release -o output/LanMessenger-Windows-2.2.0` (matching every prior Windows
+release's shape — requires .NET Desktop Runtime 9) and zipped: `output/LanMessenger-Windows-2.2.0.zip`
+(2,849,138 bytes, SHA-256 `40a7f09b…`; manifest: `output/SHA256SUMS-Windows-2.2.0.txt` —
 superseded twice; see `PLAN-VOICE-MESSAGES-WINDOWS.md` for every intermediate hash). The native
 `tests/WindowsUi` suite needed updating alongside round 4: it asserted the literal strings
 `"Play"`/`"Pause"` and clicked a `"Forward 10 seconds"`-named button, both now gone — updated to
@@ -1400,7 +1482,7 @@ of bug that Pending note has always been flagging as a real risk.
 - Group ownership transfer: `Conversations.cs` (`Group.EverTransferredOwnership`, `pendingOwnershipHandoff`/`PendingOwnershipHandoff`, `TransferOwnership`, `CheckOwnershipHandoffConvergence`, `MemberAckedVersionLocked`, the widened checks in `HandleLeave`/`AddMember`), `Storage.cs` (`T`/`O` rows), `PeerEngine.cs` (`CAPS` reply bump, `MEMBERSUPDATE` dispatch accepting 5-or-6 fields, `Deliver()`'s widened broadcast gate + owner field + convergence-check call), `ChatWindowRender.cs`/`ChatWindowDialogs.cs`/`Program.cs` (the "Choose a new admin" picker and "Leaving — waiting for…" state). Plan: `PLAN-GROUP-OWNERSHIP-TRANSFER.md`.
 - New manual transfer: `DirectDownloads.cs`. Legacy/auto-photo transfer: `Transfers.cs`. Storage/avatars: `Storage.cs`/`Avatars.cs` (split out of `PeerEngine.cs`).
 - Tests from repository root: `tests/WindowsUi` (includes paging T01 and cache T02), `tests/MeasureWindows` (chat-performance harness), `tests/direct_downloads.py`, `tests/transfers.py`, `tests/large_transfer.py`, `tests/delete_conversation.py`, `tests/group_membership.py`, `tests/group_migration_broadcast.py`, `tests/ownership_transfer.py` (all cross-platform).
-- Results: `D:/LAN-Messenger/outputs/.build/windows-0810-ui`, earlier 0.8.9 results in `windows-ui-tests`, and `windows-chatperf-measure`. Package: `D:/LAN-Messenger/outputs/LanMessenger-Windows-2.1.0.zip` (requires .NET 9 Desktop Runtime).
+- Results: `D:/Projects AI/LAN-Messenger/outputs/.build/windows-0810-ui`, earlier 0.8.9 results in `windows-ui-tests`, and `windows-chatperf-measure`. Package: `D:/Projects AI/LAN-Messenger/outputs/LanMessenger-Windows-2.1.0.zip` (requires .NET 9 Desktop Runtime).
 - Windows 0.8.9 code commit: `2241347`; 0.8.10 hotfix, the 0.8.11 file-split/delete-conversation work, the 0.8.12 forget-notice/group-re-invite work, the 2.0.0 group-membership foundation + (later removed) join-request layer, the 2.0.1 join-request removal + Leave-group relabel, and the 2.1.0 group ownership-transfer feature committed locally on `master`, not pushed.
 
 ## Next planned work

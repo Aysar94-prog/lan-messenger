@@ -22,7 +22,7 @@ G722 audio transceiver, driven network SocketServer, refcounted Winsock/SSL life
 bounded 3-second offer/answer completion waits and ownership of returned descriptions.
 Builds now retain source/script snapshots, compiler/SDK/flags/hashes, PDB and map.
 
-Validated output: `bridge-19c5f268f79549c1b32b8220f75f403a` under outputs/.build/video-media.
+Validated output: `bridge-19c5f268f79549c1b32b8220f75f403a` under output/.build/video-media.
 DLL SHA256: `28923321244DD8398A57C5049B67BDAC0702D8A660995BF43042610429F78AD7`.
 
 - NativeBridge: 39 PASS / 0 FAIL, exit 0 (synthetic video start/stop included).
@@ -32,7 +32,7 @@ DLL SHA256: `28923321244DD8398A57C5049B67BDAC0702D8A660995BF43042610429F78AD7`.
 - Windows Release build: 0 errors, existing CS1998 warning.
 - Managed call-video checks: 317 PASS / 0 FAIL; shared frame/capability corpora unchanged.
 - Full `tests/run.ps1`: exit 0, including group membership/migration/ownership, offline
-  lifecycle and Windows UI tests. Log: `outputs/.build/bridge-repair-regressions.log`.
+  lifecycle and Windows UI tests. Log: `output/.build/bridge-repair-regressions.log`.
   The historical intermittent group-membership failure is not claimed fixed; this run passed.
 
 WVC-06/T02 remain Partial: actual CoreAudio initialization/start, COM/thread ownership,

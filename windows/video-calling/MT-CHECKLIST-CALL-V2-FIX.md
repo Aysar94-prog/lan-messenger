@@ -261,4 +261,4 @@ code**, **automated verification** and **device acceptance** as three separate c
 acceptance stays *Pending* until every one of MT1–MT5 is PASS (MT6b may be `not attempted`).
 
 **Out of scope here:** no release, no version bump of a shipped artifact, no packaging to
-`D:\LAN-Messenger\outputs` beyond the dev-suffixed test APK, no push.
+`D:\Projects AI\LAN-Messenger\outputs` beyond the dev-suffixed test APK, no push.

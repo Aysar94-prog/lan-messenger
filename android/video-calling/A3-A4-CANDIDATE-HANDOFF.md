@@ -12,7 +12,7 @@ two-device video acceptance are still OPEN: deliver as a TEST CANDIDATE only.
 
 ## Exact APK built and USB-upgraded
 
-`D:\LAN-Messenger\outputs\LanMessenger-2.2.43.apk`, version2.2.43/code70,
+`D:\Projects AI\LAN-Messenger\outputs\LanMessenger-2.2.43.apk`, version2.2.43/code70,
 arm64-v8a, SHA256
 `4018ac369352602ba87005945b3166a59de971d0edbc858218b02d475f1f5855`.
 Signed v2/v3 with original certificate SHA256
@@ -40,7 +40,7 @@ timeouts, late ready, admission sequence and ICE cap;13 stats;9 placement).
 Final source authenticated TLS capabilities8/0 and channels19/0 pass; root
 `a07-network-93c61442ab02451a9f0badef08c97aed`.
 Full normal regression ended exit1 (session22510), with log
-`D:\LAN-Messenger\outputs\.build\android-video70-regression.log`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\android-video70-regression.log`.
 Failure: group_membership.py182, full16-member reinvite refused because the
 FullMember6 capability probe failed. Earlier messaging/attachment/large-transfer
 and group cases passed. Migration/ownership/Windows UI tail did not run in this

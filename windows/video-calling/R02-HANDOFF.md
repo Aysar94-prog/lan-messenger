@@ -87,7 +87,7 @@ R03/R04, Windows WT01 and Both A02b Pending. No production video implementation.
 - C ABI catches C++ exceptions; .NET caller's three invalid-buffer checks passed.
   No PeerConnection, LAN traffic, audio/camera device or Android command executed.
 - DLL output:
-  `D:\LAN-Messenger\outputs\.build\video-feasibility\windows-probe-f76db67782324c3ea8bb7d7df5063854\lm-native-probe.dll`
+  `D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\windows-probe-f76db67782324c3ea8bb7d7df5063854\lm-native-probe.dll`
   SHA256 `a5172f99f78212c063d985f17f92517c00f3d8303de157f06e98c40e009540e1`.
 
 ## Reproduction / end checks
@@ -99,7 +99,7 @@ package, probe source or .NET project. Normal tests/run.ps1 was not modified.
 
 Existing Windows Release build passed: 0 errors, existing CS1998 warning.
 Full `tests/run.ps1` rerun with TestRoot
-`D:\LAN-Messenger\outputs\.build\video-feasibility\replacement-regression`:
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\replacement-regression`:
 Android Offline architecture check passed, C# harness build passed, voice pure
 checks PASS=38 FAIL=0 SKIP=30; voice-device checks PASS=11 FAIL=5, all five
 failures `Could not open the recording device (mmresult 1)`. Runner exited 1 at

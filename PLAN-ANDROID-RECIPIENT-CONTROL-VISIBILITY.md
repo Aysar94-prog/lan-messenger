@@ -19,7 +19,7 @@ Direct connections restrictions. No wire command, Windows code or grant authorit
 changed. Remote revocation is reflected by the next successful5s refresh; failure
 hides controls and expired confirmation is never used.
 
-Test candidate: `D:/LAN-Messenger/outputs/LanMessenger-2.2.67-slave-controls.apk`.
+Test candidate: `D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.67-slave-controls.apk`.
 SHA-256: `dec9705555ef96ee7ce741e6e322a1aa5ec550d64a2b47d171be74d214e07816`.
 Production Java/DEX/APK build and v2/v3 signer verification pass. Installation is
 an upgrade retaining existing app data, not physical call-screen acceptance.

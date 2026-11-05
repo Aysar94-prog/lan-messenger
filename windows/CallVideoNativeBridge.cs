@@ -49,7 +49,7 @@ namespace LanMessenger.Windows
             {
                 string packaged = Path.Combine(AppContext.BaseDirectory, "LanMessenger.WebRtc.Native.dll");
                 if (File.Exists(packaged)) return packaged;
-                string root = @"D:\LAN-Messenger\outputs\.build\video-media";
+                string root = @"D:\Projects AI\LAN-Messenger\outputs\.build\video-media";
                 if (!Directory.Exists(root)) return null;
                 var dirs = Directory.GetDirectories(root)
                     .Where(d => Path.GetFileName(d).StartsWith("bridge-", StringComparison.OrdinalIgnoreCase))
@@ -70,7 +70,7 @@ namespace LanMessenger.Windows
             if (!Environment.Is64BitProcess)
                 throw new InvalidOperationException("x64 required for production WebRTC bridge");
             string path = dllPath ?? FindLatestBridgeDll()
-                ?? throw new FileNotFoundException("LanMessenger.WebRtc.Native.dll not found under outputs/.build/video-media");
+                ?? throw new FileNotFoundException("LanMessenger.WebRtc.Native.dll not found under output/.build/video-media");
             string full = Path.GetFullPath(path);
             if (!File.Exists(full)) throw new FileNotFoundException(full);
             _library = NativeLibrary.Load(full);

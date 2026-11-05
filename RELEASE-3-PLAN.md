@@ -1,7 +1,7 @@
 # LAN Messenger 3.0.0 release
 
 User explicitly requested saving all project work and issuing Windows/Android version 3.
-No push authorized. Outputs stay in D:/LAN-Messenger/outputs; private keys excluded.
+No push authorized. Outputs stay in D:/Projects AI/LAN-Messenger/output; private keys excluded.
 
 | Task | Platform | Status | Dependencies | Acceptance/testing |
 |---|---|---|---|---|

@@ -208,6 +208,60 @@ public final class PeerEngine implements Closeable {
   public synchronized List<Message> messages(String peer){LinkedHashMap<String,Message> result=new LinkedHashMap<>();HashMap<String,int[]> counts=new HashMap<>();for(Message m:messages)if(!m.groupId.isEmpty()?m.groupId.equals(peer):m.from.equals(peer)||m.to.equals(peer)){String key=m.from+"/"+m.id;if(!result.containsKey(key))result.put(key,m.copy());int[] c=counts.get(key);if(c==null){c=new int[3];counts.put(key,c);}c[0]++;if(m.status.equals("Seen"))c[2]++;if(m.status.equals("Seen")||m.status.equals("Delivered"))c[1]++;}for(Map.Entry<String,Message> entry:result.entrySet()){Message m=entry.getValue();int[] c=counts.get(entry.getKey());if(m.from.equals(id)&&!m.groupId.isEmpty())m.status=c[2]==c[0]?"Seen":c[1]==c[0]?"Delivered":"Queued ("+c[1]+"/"+c[0]+" delivered)";}return new ArrayList<>(result.values());}
 
   public synchronized int pending(){int n=0;for(Message m:messages)if(m.status.equals("Queued"))n++;return n;}
+  public static final class MessagePage {
+    public final int totalCount;public final List<Message> items;
+    MessagePage(int total,List<Message> page){totalCount=total;items=page;}
+  }
+  private static final class MessageKey {
+    final String from,id;MessageKey(Message m){from=m.from;id=m.id;}
+    @Override public int hashCode(){return 31*from.hashCode()+id.hashCode();}
+    @Override public boolean equals(Object other){if(!(other instanceof MessageKey))return false;MessageKey key=(MessageKey)other;return from.equals(key.from)&&id.equals(key.id);}
+  }
+  private static final class PageItem {final Message first;int total,delivered,seen;PageItem(Message m){first=m;}}
+  private static final class CachedPage {int limit,total;long stamp;List<Message> items;}
+  private final HashMap<String,CachedPage> messagePages=new HashMap<>();
+  private long messagePageStamp;
+  private void invalidateMessagePages(){messagePages.clear();}
+  private static List<Message> copyPage(List<Message> items){ArrayList<Message> copy=new ArrayList<>(items.size());for(Message m:items)copy.add(m.copy());return copy;}
+  /** Bounded session cache: three pages of at most 600 messages. Every save attempt
+   * invalidates under this monitor, including writes that subsequently roll back. */
+  public synchronized MessagePage recentMessages(String conversation,int limit){
+    if(limit<0)throw new IllegalArgumentException("Negative page size");
+    CachedPage cached=messagePages.get(conversation);if(cached!=null&&cached.limit==limit){cached.stamp=++messagePageStamp;return new MessagePage(cached.total,copyPage(cached.items));}
+    HashSet<MessageKey> seen=new HashSet<>();LinkedHashMap<MessageKey,PageItem> selected=new LinkedHashMap<>();
+    for(Message m:messages){
+      if(!(!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation)))continue;
+      MessageKey key=new MessageKey(m);
+      if(seen.add(key)&&limit>0){if(selected.size()==limit){Iterator<MessageKey> oldest=selected.keySet().iterator();oldest.next();oldest.remove();}selected.put(key,new PageItem(m));}
+      PageItem item=selected.get(key);if(item!=null){item.total++;if(m.status.equals("Seen"))item.seen++;if(m.status.equals("Seen")||m.status.equals("Delivered"))item.delivered++;}
+    }
+    ArrayList<Message> items=new ArrayList<>();for(PageItem item:selected.values()){Message m=item.first.copy();if(m.from.equals(id)&&!m.groupId.isEmpty())m.status=item.seen==item.total?"Seen":item.delivered==item.total?"Delivered":"Queued ("+item.delivered+"/"+item.total+" delivered)";items.add(m);}
+    if(limit<=600){if(messagePages.size()>=3&&!messagePages.containsKey(conversation)){String oldest=null;long stamp=Long.MAX_VALUE;for(Map.Entry<String,CachedPage> entry:messagePages.entrySet())if(entry.getValue().stamp<stamp){oldest=entry.getKey();stamp=entry.getValue().stamp;}messagePages.remove(oldest);}CachedPage value=new CachedPage();value.limit=limit;value.total=seen.size();value.items=items;value.stamp=++messagePageStamp;messagePages.put(conversation,value);}
+    return new MessagePage(seen.size(),copyPage(items));
+  }
+  public static final class ConversationSummary {
+    public final long lastActivity;public final int unread;
+    ConversationSummary(long last,int count){lastActivity=last;unread=count;}
+  }
+  private static final class SummaryBuilder {
+    long last;int unread;boolean any;
+    final HashMap<String,HashSet<String>> seenBySender=new HashMap<>();
+  }
+  /** Derived under the engine monitor; no cache survives mutations or failed saves. */
+  public synchronized Map<String,ConversationSummary> conversationSummaries(){
+    HashMap<String,SummaryBuilder> totals=new HashMap<>();
+    for(Message m:messages){
+      String conversation=!m.groupId.isEmpty()?m.groupId:m.from.equals(id)?m.to:m.from;
+      SummaryBuilder total=totals.get(conversation);if(total==null){total=new SummaryBuilder();totals.put(conversation,total);}
+      // Match messages()'s first-copy activity and unread()'s per-recipient counting.
+      HashSet<String> seen=total.seenBySender.get(m.from);if(seen==null){seen=new HashSet<>();total.seenBySender.put(m.from,seen);}
+      boolean first=seen.add(m.id);
+      if(first){total.last=total.any?Math.max(total.last,m.time):m.time;total.any=true;}
+      if(m.to.equals(id)&&m.status.equals("Received"))total.unread++;
+    }
+    HashMap<String,ConversationSummary> result=new HashMap<>();for(Map.Entry<String,SummaryBuilder> entry:totals.entrySet())result.put(entry.getKey(),new ConversationSummary(entry.getValue().last,entry.getValue().unread));
+    return result;
+  }
   public synchronized void rename(String value)throws IOException {String old=name;name=cleanName(value);try{save();}catch(IOException e){name=old;throw e;}notifyChanged();}
   // File.renameTo() silently fails (returns false) if the destination already exists — true on
   // Windows in particular, unlike a plain POSIX rename(). Files.move with REPLACE_EXISTING is the
@@ -289,6 +343,7 @@ public final class PeerEngine implements Closeable {
     trustedCallGrants.clear();trustedCallGrants.putAll(loadedTrustedCalls);
   }
   synchronized void save()throws IOException {
+    invalidateMessagePages();
     StringBuilder text=new StringBuilder("LMSTORE4\t"+id+"\t"+enc(name)+"\n");
     for(Peer p:peers.values())text.append("P\t").append(p.id).append('\t').append(enc(p.name)).append('\t').append(p.host).append('\t').append(p.port).append('\t').append(p.fingerprint).append('\t').append(p.verified).append('\t').append(p.publicKey).append('\t').append(p.sentAvatarHash).append('\t').append(p.receivedAvatarHash).append('\n');
     for(Message m:messages)text.append("M\t").append(m.id).append('\t').append(m.from).append('\t').append(m.to).append('\t').append(m.time).append('\t').append(enc(m.text)).append('\t').append(m.status).append("\t1\t").append(m.groupId).append('\t').append(enc(m.fileName)).append('\t').append(m.fileSize).append('\t').append(m.fileHash).append('\t').append(m.signature).append('\t').append(m.ttlEligible?"1":"0").append('\n');

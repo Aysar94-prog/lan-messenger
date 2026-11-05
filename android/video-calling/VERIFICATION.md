@@ -48,7 +48,7 @@ AT02's consent/media/Activity race acceptance.
 ## Production compilation and voice regression
 
 Current build outputs are under
-`D:\LAN-Messenger\outputs\.build\video-feasibility\production-compile`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\production-compile`.
 All 44 production Java sources were compiled with JDK 17 `javac -source 8 -target 8`,
 Android build-tools 35.0.0 core-lambda-stubs, android-34/android.jar and cached
 webrtc-150.7871.01/classes.jar. A production jar and D8 min-api 26 DEX were built
@@ -61,7 +61,7 @@ run and android.jar. It ran with:
 
 ```powershell
 $java = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14\bin\java.exe'
-$root = 'D:\LAN-Messenger\outputs\.build\video-feasibility'
+$root = 'D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility'
 & $java -cp "$root\call-tests;$root\production-compile;$root\production-regression\java" net.lanmsg.chat.CallCheck
 ```
 
@@ -70,7 +70,7 @@ Final source voice-call regression: 408 passed, 0 failed.
 ## Full regression / failures
 
 ```powershell
-tests/run.ps1 -TestRoot D:\LAN-Messenger\outputs\.build\video-feasibility\production-regression
+tests/run.ps1 -TestRoot D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\production-regression
 dotnet build windows/LanMessenger.csproj -c Release --configfile NuGet.Config
 ```
 

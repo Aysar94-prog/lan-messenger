@@ -8,7 +8,7 @@ Run from `D:\Projects AI\LAN-Messenger\source` in PowerShell:
 
 Requires .NET SDK 9.0.305 (global.json), Windows Forms and the existing vendored NuGet feed.
 No Android build, release, install or real user data is used. The test creates isolated
-data below outputs/.build/send-folder/evidence, briefly opens transparent Windows Forms,
+data below output/.build/send-folder/evidence, briefly opens transparent Windows Forms,
 and uses loopback addresses 127.0.0.25/26 on TCP46792/UDP46791. Junction fixtures use
 `cmd /c mklink /J` within the test's generated evidence folder. Evidence is retained.
 

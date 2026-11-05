@@ -42,7 +42,7 @@ Installed service retains Automatic startup; reboot may restart it. User reconne
 initial incoming dock visibility subsequently accepted by user. Actual manual fold/draft/unread,
 paired chat and audible Voice remain pending until observed/reported.
 
-Artifacts in outputs/SubnetDesk-helper-cm:
+Artifacts in output/SubnetDesk-helper-cm:
 - SubnetDesk-1.3.1-Windows-x64-cm-dock.zip, SHA256357bd2ca6cb9cbe30a16f3208a6b8abedacbe594ddd8f198a66a3e2d74b6ef55.
 - SubnetDesk-helper-v1.3.1-source.zip, SHA25666cc7e7f8f375d5f972ebacd7b092486dee4ca3365bdd929e2c522e18fce60a9.
 - Build log, native regression executables and startup outputs under checks (not bundled).

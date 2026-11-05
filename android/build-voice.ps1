@@ -3,8 +3,8 @@ param(
   [string]$JdkRoot = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14',
   [string]$OutputDir = (Join-Path $PSScriptRoot '..\..\outputs'),
   [string]$BuildRoot = (Join-Path $PSScriptRoot '..\..\outputs\.build\android-voice'),
-  [string]$VersionName = '3.0.0',
-  [int]$VersionCode = 99,
+  [string]$VersionName = '3.1',
+  [int]$VersionCode = 108,
   # Distinguishes a voice build from a release build of the same version, so a release artifact
   # can never be clobbered by a voice validation build.
   [string]$ApkSuffix = '-voice-dev',
@@ -36,12 +36,12 @@ $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 # --- Paths ---
 $toolsDir = Join-Path $SdkRoot 'build-tools\35.0.0'
 $platformJar = Join-Path $SdkRoot 'platforms\android-34\android.jar'
-$keyFile = Join-Path $PSScriptRoot '..\.private\development.keystore'
+$keyFile = Join-Path $PSScriptRoot '..\..\tools\private\development.keystore'
 $manifest = Join-Path $PSScriptRoot 'AndroidManifest.xml'
 $appResDir = Join-Path $PSScriptRoot 'res'
 
 if (!(Test-Path -LiteralPath $keyFile)) {
-  throw 'Signing key not found at .private\development.keystore'
+  throw 'Signing key not found at ..\tools\private\development.keystore'
 }
 
 $buildId = [Guid]::NewGuid().ToString('N')

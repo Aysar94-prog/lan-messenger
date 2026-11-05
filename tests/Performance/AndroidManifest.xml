@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="net.lanmsg.performance">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
+ <application android:label="LAN Messenger performance tests" />
+ <instrumentation android:name="net.lanmsg.performance.PerformanceInstrumentation" android:targetPackage="net.lanmsg.chat" android:functionalTest="true" />
+ <instrumentation android:name="net.lanmsg.performance.PairedTransferInstrumentation" android:targetPackage="net.lanmsg.chat" android:functionalTest="true" />
+</manifest>

@@ -2,7 +2,7 @@
 
 Disk blocker cleared after explicit user cleanup approval on 2026-10-03.
 Removed 1,084 reproducible large transfer-test payloads (.bin/.sec/.parts,
-each at least 16 MiB) only beneath outputs/.build/release-tests/peers-*.
+each at least 16 MiB) only beneath output/.build/release-tests/peers-*.
 Recovered 82,405,643,784 bytes; D: now has 82,541,068,288 bytes free (~76.9 GiB).
 Preserved test logs/small peer records, compiled harnesses, video feasibility
 evidence, dependency caches, release packages, source and private signing key.
@@ -36,7 +36,7 @@ remain A07/A08. Do not advertise CALLCAPS or enable video controls prematurely.
 ## Verification and limits
 
 Fresh complete production Java compilation: 48 sources passed, output
-`D:\LAN-Messenger\outputs\.build\video-feasibility\android-video-foundation-50615ded671244bd96210e3c830b3d86`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\android-video-foundation-50615ded671244bd96210e3c830b3d86`.
 Resource fixtures: 19 passing, including 50 repeated lifetimes. Fake video
 fixtures: 18 passing. Consent/command/confirmed syntax fixtures: 64/27/100 passing;
 earlier draft/permission fixtures: 43/18 passing. Windows production build passed

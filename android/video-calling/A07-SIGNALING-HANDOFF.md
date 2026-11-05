@@ -70,7 +70,7 @@ Explicit runners: tests/video-contract/run.ps1, run-native-boundary.ps1 and
 run-network-boundary.ps1. Normal tests/run.ps1 includes the new production
 capability helper only; test APK/prototype code stays out of the normal runner.
 Latest A07 build root:
-`D:\LAN-Messenger\outputs\.build\video-feasibility\a07-admission-54be754abc024e51855a7cb0caca7a0c`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\a07-admission-54be754abc024e51855a7cb0caca7a0c`.
 Final production classes.dex SHA-256 after deadline/channel review:
 `0619a193568abb6fb7649e16cfe4365f33f6f7624887a33289427fd729ee14bd`.
 No test sources in production DEX. Final call regression 417/0; no full runner

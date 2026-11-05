@@ -2,7 +2,7 @@
 # Run on each device during the call to log timestamps and state.
 
 param(
-  [string]$OutDir = "D:\LAN-Messenger\source\outputs\wvc-t03-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+  [string]$OutDir = "D:\LAN-Messenger\source\output\wvc-t03-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 )
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null

@@ -19,9 +19,9 @@ public sealed partial class PeerEngine : IDisposable
     readonly SecureIdentity identity;
     readonly IStorageProtector protector;
     static readonly byte[] StorageMagic=Encoding.ASCII.GetBytes("LMSEC3\n");
-    readonly Dictionary<string,Peer> peers=[];
-    readonly Dictionary<string,(string Fingerprint,int Mask)> trustedCallGrants=[];
-    readonly List<Message> messages=[];
+    Dictionary<string,Peer> peers=[];
+    Dictionary<string,(string Fingerprint,int Mask)> trustedCallGrants=[];
+    List<Message> messages=[];
     CancellationTokenSource stop=new();
     readonly object networkGate=new();
     readonly HashSet<TcpClient> activeClients=[];
@@ -92,7 +92,56 @@ public sealed partial class PeerEngine : IDisposable
         int total=g.Count(),seen=g.Count(x=>x.Status=="Seen"),delivered=g.Count(x=>x.Status=="Seen"||x.Status=="Delivered");
         return m with{Status=seen==total?"Seen":delivered==total?"Delivered":$"Queued ({delivered}/{total} delivered)"};}).ToArray();}}
     public int Pending {get{lock(gate)return messages.Count(m=>m.Status=="Queued");}}
-    public void Rename(string name){lock(gate){var old=Name;Name=CleanName(name);try{Save();}catch{Name=old;throw;}}Notify();}
+    public sealed record MessagePage(int TotalCount,Message[] Items);
+    sealed record CachedMessagePage(int Limit,MessagePage Page,long Stamp);
+    readonly Dictionary<string,CachedMessagePage> messagePages=[];
+    long messagePageStamp;
+    long messagePageGeneration;
+    void InvalidateMessagePages(){messagePages.Clear();messagePageGeneration++;}
+    // Cache only three bounded pages, never another unbounded copy of history.
+    // A miss scans first-occurrence order and aggregates every recipient of a
+    // selected outgoing group message, matching Messages() exactly.
+    public MessagePage RecentMessages(string conversation,int limit)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        Message[] source;long generation;
+        lock(gate){
+            if(messagePages.TryGetValue(conversation,out var cached)&&cached.Limit==limit){messagePages[conversation]=cached with{Stamp=++messagePageStamp};return new(cached.Page.TotalCount,(Message[])cached.Page.Items.Clone());}
+            source=messages.ToArray();generation=messagePageGeneration;
+        }
+            var seen=new HashSet<(string From,string Id)>();
+            var order=new Queue<(string From,string Id)>();
+            var selected=new Dictionary<(string From,string Id),(Message First,int Total,int Delivered,int Seen)>();
+            foreach(var m in source){
+                if(!(m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation))continue;
+                var key=(m.From,m.Id);
+                if(seen.Add(key)&&limit>0){if(order.Count==limit)selected.Remove(order.Dequeue());order.Enqueue(key);selected[key]=(m,0,0,0);}
+                if(selected.TryGetValue(key,out var item))selected[key]=(item.First,item.Total+1,item.Delivered+(m.Status is "Seen" or "Delivered"?1:0),item.Seen+(m.Status=="Seen"?1:0));
+            }
+            var items=order.Select(key=>{var x=selected[key];return x.First.From==Id&&x.First.GroupId.Length>0?x.First with{Status=x.Seen==x.Total?"Seen":x.Delivered==x.Total?"Delivered":$"Queued ({x.Delivered}/{x.Total} delivered)"}:x.First;}).ToArray();
+            var page=new MessagePage(seen.Count,items);
+            lock(gate)if(limit<=600&&generation==messagePageGeneration){if(messagePages.Count>=3&&!messagePages.ContainsKey(conversation))messagePages.Remove(messagePages.MinBy(kv=>kv.Value.Stamp).Key);messagePages[conversation]=new(limit,page,++messagePageStamp);}
+            return new(page.TotalCount,(Message[])items.Clone());
+    }
+    public sealed record ConversationSummary(long LastActivity=0,int Unread=0);
+    // One consistent, derived snapshot for the people list. No invalidation cache or
+    // persisted state: receipts, expiry, deletion and rollback are reflected immediately.
+    public IReadOnlyDictionary<string,ConversationSummary> ConversationSummaries()
+    {
+        lock(gate){
+            var totals=new Dictionary<string,(long LastActivity,int Unread)>();
+            var seen=new HashSet<(string Conversation,string From,string Id)>();
+            foreach(var m in messages){
+                string conversation=m.GroupId.Length>0?m.GroupId:m.From==Id?m.To:m.From;
+                bool existing=totals.TryGetValue(conversation,out var old);
+                bool first=seen.Add((conversation,m.From,m.Id));
+                totals[conversation]=(first?(existing?Math.Max(old.LastActivity,m.Time):m.Time):old.LastActivity,
+                    old.Unread+(m.To==Id&&m.Status=="Received"?1:0));
+            }
+            return totals.ToDictionary(kv=>kv.Key,kv=>new ConversationSummary(kv.Value.LastActivity,kv.Value.Unread));
+        }
+    }
+    public void Rename(string name){using(WriteState()){var old=Name;Name=CleanName(name);try{Save();}catch{Name=old;throw;}}Notify();}
     public void Queue(string peer,string text)
     {
         QueueContentAsync(peer,text,"",null,0,null).GetAwaiter().GetResult();
@@ -133,7 +182,7 @@ public sealed partial class PeerEngine : IDisposable
     static bool ValidHello(string[] h){try{return h.Length==5&&h[0]=="LM4"&&h[1]=="HELLO"&&Uuid(h[2])&&Dec(h[3]).Trim().Length>0&&Dec(h[3]).Length<=30&&int.TryParse(h[4],out var p)&&p is >0 and <=65535;}catch{return false;}}
     public void Remember(string id,string name,string host,int peerPort)
     {
-        if(id==Id)return;lock(gate){peers.TryGetValue(id,out var old);var p=new Peer(id,CleanName(name),host,peerPort,Now,old?.Fingerprint??"",old?.Verified??"",old?.PublicKey??"",old?.SentAvatarHash??"",old?.ReceivedAvatarHash??"");peers[id]=p;
+        if(id==Id)return;using(WriteState()){peers.TryGetValue(id,out var old);var p=new Peer(id,CleanName(name),host,peerPort,Now,old?.Fingerprint??"",old?.Verified??"",old?.PublicKey??"",old?.SentAvatarHash??"",old?.ReceivedAvatarHash??"");peers[id]=p;
         if(old is null||old.Name!=p.Name||old.Host!=p.Host||old.Port!=p.Port)try{Save();}catch{if(old is null)peers.Remove(id);else peers[id]=old;throw;}}Notify();
     }
     async Task AcceptLoop(TcpListener tcp,CancellationToken token){workerSession.Value=generation;while(!token.IsCancellationRequested)try{var client=await tcp.AcceptTcpClientAsync(token);Track(client);client.NoDelay=true;if(!inbound.Wait(0)){Untrack(client);client.Dispose();continue;}_=Task.Run(async()=>{try{await Receive(client);}finally{Untrack(client);inbound.Release();}});}catch(Exception)when(token.IsCancellationRequested){break;}catch{try{await Task.Delay(200,token);}catch(OperationCanceledException){break;}}}
@@ -174,10 +223,10 @@ public sealed partial class PeerEngine : IDisposable
     }
     public void Verify(string peerId,string expectedCode)
     {
-        lock(gate){var p=peers[peerId];if(p.KeyChanged)throw new IOException("Device key changed. Revoke the old verification explicitly before pairing again.");if(PairingCode(peerId)!=expectedCode)throw new IOException("Device key changed while this dialog was open. Try again.");peers[peerId]=p with{Verified=p.Fingerprint};try{Save();}catch{peers[peerId]=p;throw;}}Notify();
+        using(WriteState()){var p=peers[peerId];if(p.KeyChanged)throw new IOException("Device key changed. Revoke the old verification explicitly before pairing again.");if(PairingCode(peerId)!=expectedCode)throw new IOException("Device key changed while this dialog was open. Try again.");peers[peerId]=p with{Verified=p.Fingerprint};try{Save();}catch{peers[peerId]=p;throw;}}Notify();
     }
-    public void Revoke(string peerId){lock(gate){var p=peers[peerId];trustedCallGrants.TryGetValue(peerId,out var oldGrant);peers[peerId]=p with{Verified=""};trustedCallGrants.Remove(peerId);try{Save();}catch{peers[peerId]=p;if(oldGrant.Fingerprint is not null)trustedCallGrants[peerId]=oldGrant;throw;}}Notify();}
-    void RecordCertificate(string peerId,string fingerprint,byte[] publicKey){lock(gate){var p=peers[peerId];var encodedKey=publicKey.Length>0?Convert.ToBase64String(publicKey):p.PublicKey;if(p.Fingerprint==fingerprint&&p.PublicKey==encodedKey)return;peers[peerId]=p with{Fingerprint=fingerprint,PublicKey=encodedKey};try{Save();}catch{peers[peerId]=p;throw;}}Notify();}
+    public void Revoke(string peerId){using(WriteState()){var p=peers[peerId];trustedCallGrants.TryGetValue(peerId,out var oldGrant);peers[peerId]=p with{Verified=""};trustedCallGrants.Remove(peerId);try{Save();}catch{peers[peerId]=p;if(oldGrant.Fingerprint is not null)trustedCallGrants[peerId]=oldGrant;throw;}}Notify();}
+    void RecordCertificate(string peerId,string fingerprint,byte[] publicKey){using(WriteState()){var p=peers[peerId];var encodedKey=publicKey.Length>0?Convert.ToBase64String(publicKey):p.PublicKey;if(p.Fingerprint==fingerprint&&p.PublicKey==encodedKey)return;peers[peerId]=p with{Fingerprint=fingerprint,PublicKey=encodedKey};try{Save();}catch{peers[peerId]=p;throw;}}Notify();}
     bool Trusted(string peerId,string fingerprint){lock(gate)return peers.TryGetValue(peerId,out var p)&&p.Verified.Length>0&&p.Verified==fingerprint;}
     public int TrustedCallMask(string peerId){lock(gate){if(!peers.TryGetValue(peerId,out var p)||!p.Trusted||!trustedCallGrants.TryGetValue(peerId,out var g)||g.Fingerprint!=p.Verified)return 0;return g.Mask;}}
     // A peer's last-answered grant mask. Never persisted and never authoritative: it is bound to the
@@ -323,7 +372,7 @@ public sealed partial class PeerEngine : IDisposable
             return new(g.Mask,g.CheckedAt,fresh);
         }
     }
-    public void SetTrustedCallMask(string peerId,int mask){lock(gate){if(!peers.TryGetValue(peerId,out var p)||!p.Trusted)throw new IOException("Verify this device before granting trusted call access.");mask&=15;trustedCallGrants.TryGetValue(peerId,out var old);if(mask==0)trustedCallGrants.Remove(peerId);else trustedCallGrants[peerId]=(p.Verified,mask);try{Save();}catch{if(old.Fingerprint is not null)trustedCallGrants[peerId]=old;else trustedCallGrants.Remove(peerId);throw;}}Notify();}
+    public void SetTrustedCallMask(string peerId,int mask){using(WriteState()){if(!peers.TryGetValue(peerId,out var p)||!p.Trusted)throw new IOException("Verify this device before granting trusted call access.");mask&=15;trustedCallGrants.TryGetValue(peerId,out var old);if(mask==0)trustedCallGrants.Remove(peerId);else trustedCallGrants[peerId]=(p.Verified,mask);try{Save();}catch{if(old.Fingerprint is not null)trustedCallGrants[peerId]=old;else trustedCallGrants.Remove(peerId);throw;}}Notify();}
     // Fired when an inbound CALLCONNECT handoff is recognized: (peerId, authenticated stream,
     // callId). The engine's own `Receive` dispatch loop stops owning the socket at that point --
     // whatever handles this event (the call layer) becomes responsible for its lifetime, same as
@@ -384,7 +433,7 @@ public sealed partial class PeerEngine : IDisposable
         // A retransmitted duplicate of a message we already have must never delete the attachment
         // we already legitimately stored for it — only a cleared/hidden conversation (never
         // resurrect) or an outright-rejected message should ever remove a file here.
-        lock(gate){bool stillPresent=messages.Any(x=>x.Id==a[2]&&x.From==a[3]);
+        using(WriteState()){bool stillPresent=messages.Any(x=>x.Id==a[2]&&x.From==a[3]);
             if(!Trusted(h[2],fingerprint)||!AllowedGroup(group,h[2])){if(name.Length>0&&!stillPresent)try{File.Delete(AttachmentPath(m));}catch{}return;}
             if(!hidden.Contains(h[2]+"/"+a[2])&&!stillPresent){messages.Add(m);try{Save();}catch{messages.Remove(m);if(name.Length>0)try{File.Delete(AttachmentPath(m));}catch{}throw;}incoming=m;}
             else if(name.Length>0&&!stillPresent)try{File.Delete(AttachmentPath(m));}catch{}}
@@ -410,10 +459,10 @@ public sealed partial class PeerEngine : IDisposable
         }catch{return;}
         try{await Write(tls,"LM4\tSYNCDONE");}catch{}
     }
-    void MarkSeen(string messageId,string readerId){lock(gate){int i=messages.FindIndex(x=>x.Id==messageId&&x.From==Id&&x.To==readerId&&x.Status!="Seen");if(i<0)return;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}}
+    void MarkSeen(string messageId,string readerId){using(WriteState()){int i=messages.FindIndex(x=>x.Id==messageId&&x.From==Id&&x.To==readerId&&x.Status!="Seen");if(i<0)return;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}}
     public void MarkRead(string conversation)
     {
-        lock(gate){var idx=new List<int>();for(int i=0;i<messages.Count;i++){var m=messages[i];if(m.To==Id&&m.Status=="Received"&&(m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation))idx.Add(i);}
+        using(WriteState()){var idx=new List<int>();for(int i=0;i<messages.Count;i++){var m=messages[i];if(m.To==Id&&m.Status=="Received"&&(m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation))idx.Add(i);}
         if(idx.Count==0)return;var old=idx.Select(i=>messages[i]).ToArray();foreach(var i in idx)messages[i]=messages[i] with{Status="Read"};
         try{Save();}catch{for(int k=0;k<idx.Count;k++)messages[idx[k]]=old[k];throw;}}Notify();
     }
@@ -422,7 +471,7 @@ public sealed partial class PeerEngine : IDisposable
     {
         Message[] expired;lock(gate)expired=messages.Where(m=>m.TtlEligible&&m.GroupId.Length>0&&Now>m.Time+GroupTtlMs).ToArray();
         if(expired.Length==0)return;
-        lock(gate){var old=messages.ToArray();messages.RemoveAll(m=>expired.Contains(m));try{Save();}catch{messages.Clear();messages.AddRange(old);throw;}}
+        using(WriteState()){var old=messages.ToArray();messages.RemoveAll(m=>expired.Contains(m));try{Save();}catch{messages.Clear();messages.AddRange(old);throw;}}
         foreach(var m in expired.Where(m=>m.FileName.Length>0))DeleteTransfer(m);
         Notify();
     }
@@ -446,7 +495,7 @@ public sealed partial class PeerEngine : IDisposable
                 await Write(tls,$"LM4\tMEMBERSUPDATE\t{group.Id}\t{sentVersion}\t{string.Join(",",group.Members)}{ownerField}");
                 if(await Read(tls)!=$"LM4\tMEMBERSUPDATEACK\t{group.Id}\t{sentVersion}"||!Trusted(peer.Id,fp))return;
             }
-            lock(gate){if(!memberAcked.TryGetValue(group.Id,out var m))memberAcked[group.Id]=m=[];var had=m.TryGetValue(peer.Id,out var old);m[peer.Id]=sentVersion;try{Save();}catch{if(had)m[peer.Id]=old;else m.Remove(peer.Id);throw;}}
+            using(WriteState()){if(!memberAcked.TryGetValue(group.Id,out var m))memberAcked[group.Id]=m=[];var had=m.TryGetValue(peer.Id,out var old);m[peer.Id]=sentVersion;try{Save();}catch{if(had)m[peer.Id]=old;else m.Remove(peer.Id);throw;}}
             CheckOwnershipHandoffConvergence(group.Id);
         }catch{return;}
         Message[] queued;lock(gate)queued=messages.Where(m=>m.To==peer.Id&&m.Status=="Queued").ToArray();
@@ -457,14 +506,14 @@ public sealed partial class PeerEngine : IDisposable
         await Write(tls,wire);
         // Bytes are sent only in response to FETCH.
         if(await Read(tls)!=$"LM4\tACK\t{m.Id}\t{peer.Id}"||!Trusted(peer.Id,fingerprint))return;
-        lock(gate){int i=messages.FindIndex(x=>x.Id==m.Id&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Delivered"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
+        using(WriteState()){int i=messages.FindIndex(x=>x.Id==m.Id&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Delivered"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
         Message[] toConfirm;lock(gate)toConfirm=messages.Where(m=>m.To==Id&&m.From==peer.Id&&m.Status=="Read").ToArray();
         foreach(var m in toConfirm)try{
         using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fingerprint=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fingerprint))return;
         await Write(tls,Hello());var h=(await Read(tls)).Split('\t');if(!ValidHello(h)||h[2]!=peer.Id)return;RecordCertificate(h[2],fingerprint,SecureIdentity.RemotePublicKey(tls));if(await Read(tls)!="LM4\tREADY"||!Trusted(peer.Id,fingerprint))return;
         await Write(tls,$"LM4\tSEEN\t{m.Id}\t{Id}");
         if(await Read(tls)!=$"LM4\tSEENACK\t{m.Id}"||!Trusted(peer.Id,fingerprint))return;
-        lock(gate){int i=messages.FindIndex(x=>x.Id==m.Id&&x.From==m.From&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
+        using(WriteState()){int i=messages.FindIndex(x=>x.Id==m.Id&&x.From==m.From&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
         foreach(var group in Groups.Where(g=>g.Members.Contains(Id)&&g.Members.Contains(peer.Id)))
         try{
             using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fp=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fp))return;
@@ -490,7 +539,7 @@ public sealed partial class PeerEngine : IDisposable
                 if(fileOk){
                     string origKey;lock(gate)origKey=peers.TryGetValue(origSender,out var op)&&op.Trusted?op.PublicKey:"";
                     bool verified=origKey.Length>0&&SecureIdentity.Verify(Convert.FromBase64String(origKey),CanonicalBytes(id,group.Id,origSender,at,text,fileName,fileSize,fileHash),Convert.FromBase64String(signature));
-                    lock(gate){
+                    using(WriteState()){
                         bool stillPresent=messages.Any(x=>x.Id==id&&x.From==origSender);
                         if(verified&&AllowedGroup(group.Id,origSender)&&!hidden.Contains(origSender+"/"+id)&&!stillPresent){
                             messages.Add(m);try{Save();}catch{messages.Remove(m);if(fileName.Length>0)try{File.Delete(AttachmentPath(m));}catch{}throw;}incoming=m;
@@ -510,7 +559,7 @@ public sealed partial class PeerEngine : IDisposable
             await Write(tls,Hello());var h=(await Read(tls)).Split('\t');if(!ValidHello(h)||h[2]!=peer.Id)return;
             if(await Read(tls)=="LM4\tREADY"){
                 await Write(tls,$"LM4\tFORGET\t{Id}");
-                if(await Read(tls)=="LM4\tFORGETACK"){lock(gate){forgotten.Remove(peer.Id);try{Save();}catch{forgotten.Add(peer.Id);throw;}}}
+                if(await Read(tls)=="LM4\tFORGETACK"){using(WriteState()){forgotten.Remove(peer.Id);try{Save();}catch{forgotten.Add(peer.Id);throw;}}}
             }
         }catch{return;}
         string[] leavingGroupIds;lock(gate)leavingGroupIds=pendingLeaves.Where(kv=>kv.Value==peer.Id).Select(kv=>kv.Key).ToArray();
@@ -520,7 +569,7 @@ public sealed partial class PeerEngine : IDisposable
             await Write(tls,Hello());var h=(await Read(tls)).Split('\t');if(!ValidHello(h)||h[2]!=peer.Id)return;
             if(await Read(tls)=="LM4\tREADY"){
                 await Write(tls,$"LM4\tLEAVE\t{groupId}\t{Id}");
-                if(await Read(tls)==$"LM4\tLEAVEACK\t{groupId}"){lock(gate){pendingLeaves.Remove(groupId);try{Save();}catch{pendingLeaves[groupId]=peer.Id;throw;}}}
+                if(await Read(tls)==$"LM4\tLEAVEACK\t{groupId}"){using(WriteState()){pendingLeaves.Remove(groupId);try{Save();}catch{pendingLeaves[groupId]=peer.Id;throw;}}}
             }
         }catch{return;}
     }

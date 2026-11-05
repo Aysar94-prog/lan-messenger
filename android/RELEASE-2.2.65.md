@@ -1,7 +1,7 @@
 # Android 2.2.65 (versionCode 92)
 
 User-authorized release, 2026-10-03. Existing signing key; ARM64, ARMv7, x86,
-x86_64. APK: D:/LAN-Messenger/outputs/LanMessenger-2.2.65.apk.
+x86_64. APK: D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.65.apk.
 
 SHA-256: `12d27c66e0eee09551c08d023d1908b40979dd239bfceb8e541c6c56976812e3`.
 Build and APK v2/v3 signature verification passed; signer certificate SHA-256

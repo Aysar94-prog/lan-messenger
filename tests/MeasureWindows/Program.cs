@@ -11,6 +11,12 @@ class Measure
  [STAThread] static void Main(string[] args)
  {
   bool pages = args.Contains("--pages");
+  if (args.Contains("--memory-only")) { SyntheticPerformance.Run(args[0],true,true); return; }
+  if (args.Contains("--storage-traffic")) { StorageTraffic.Run(args[0]).GetAwaiter().GetResult(); return; }
+  if (args.Contains("--storage-check")) { StorageCheck.Run(args[0]); return; }
+  if (args.Contains("--storage-crash-child")) { StorageCheck.CrashChild(args[0],args[2]); return; }
+  if (args.Contains("--summary-check")) { SummaryCheck.Run(args[0]); return; }
+  if (args.Contains("--synthetic")) { SyntheticPerformance.Run(args[0],args.Contains("--single-chat")); return; }
   if (args.Contains("--probe")) { RunProbe(args[0]); return; }
   var diag = Path.Combine(args[0], "diag.log");
   ApplicationConfiguration.Initialize();

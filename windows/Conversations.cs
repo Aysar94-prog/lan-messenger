@@ -18,20 +18,20 @@ public sealed partial class PeerEngine
     // future update for this group sends the 6-field (owner-carrying) form, permanently — same one-way
     // shift as GROUP's own 6-vs-7-field split once MembersVersion>=1.
     public sealed record Group(string Id,string Owner,string Name,string[] Members,int MembersVersion=0,bool EverTransferredOwnership=false);
-    readonly Dictionary<string,Group> groups=[];
-    readonly HashSet<string> hidden=[];
+    Dictionary<string,Group> groups=[];
+    HashSet<string> hidden=[];
     // Peer ids we've deleted and still owe a FORGET notice; groups we've left, keyed by the
     // owner id we still owe a LEAVE notice to (captured before the local group record is dropped).
-    readonly HashSet<string> forgotten=[];
-    readonly Dictionary<string,string> pendingLeaves=[];
+    HashSet<string> forgotten=[];
+    Dictionary<string,string> pendingLeaves=[];
     // Owner-only bookkeeping, never sent over the wire: ids who used to be a member of a group,
     // kept purely so the Members dialog can show them and offer Re-invite. Disjoint from the live
     // Members above (a departed id is removed from Members, not merely flagged here).
-    readonly Dictionary<string,HashSet<string>> departedHistory=[];
+    Dictionary<string,HashSet<string>> departedHistory=[];
     // Owner-only: per group, the last MembersVersion each active member has acked. Drives Deliver's
     // broadcast/retry loop — a member whose acked version is behind the group's current version is
     // still owed either a first GROUP invite (never acked anything before) or a MEMBERSUPDATE.
-    readonly Dictionary<string,Dictionary<string,int>> memberAcked=[];
+    Dictionary<string,Dictionary<string,int>> memberAcked=[];
     // Test-only: makes this engine behave as if it predates group-membership changes entirely —
     // refuses CAPS and MEMBERSUPDATE while HELLO and ordinary messaging behave normally. Used by
     // tests/CsharpHarness and tests/PeerHarness.java to simulate a not-yet-updated peer without a
@@ -41,7 +41,7 @@ public sealed partial class PeerEngine
     // before my own departure completes — I stay the delivery/leave-acceptance authority for exactly
     // this one group until then, even though Group.Owner already (correctly) says someone else. See
     // PLAN-GROUP-OWNERSHIP-TRANSFER.md for why this can't be handed off to the new owner instead.
-    readonly HashSet<string> pendingOwnershipHandoff=[];
+    HashSet<string> pendingOwnershipHandoff=[];
     public Group[] Groups {get{lock(gate)return groups.Values.Select(g=>g with{Members=g.Members.ToArray()}).ToArray();}}
     // True while my own departure from this group is deferred, waiting for every other active member
     // to catch up to a completed ownership handoff — the UI should show this instead of a normal chat.
@@ -61,7 +61,7 @@ public sealed partial class PeerEngine
     public string CreateGroup(string name,IEnumerable<string> members)
     {
         name=name.Trim();var ids=members.Append(Id).Distinct().OrderBy(x=>x,StringComparer.Ordinal).ToArray();
-        lock(gate){if(name.Length is <1 or >50||ids.Length is <3 or >16||ids.Any(x=>x!=Id&&(!peers.TryGetValue(x,out var p)||!p.Trusted)))throw new IOException("Name the group and select 2–15 verified contacts.");
+        using(WriteState()){if(name.Length is <1 or >50||ids.Length is <3 or >16||ids.Any(x=>x!=Id&&(!peers.TryGetValue(x,out var p)||!p.Trusted)))throw new IOException("Name the group and select 2–15 verified contacts.");
         var g=new Group(Guid.NewGuid().ToString(),Id,name,ids);groups.Add(g.Id,g);try{Save();}catch{groups.Remove(g.Id);throw;}Notify();return g.Id;}
     }
     bool AllowedGroup(string id,string sender)=>id.Length==0||(groups.TryGetValue(id,out var g)&&g.Members.Contains(Id)&&g.Members.Contains(sender));
@@ -71,7 +71,7 @@ public sealed partial class PeerEngine
     // Deliver's broadcast loop picks up every remaining active member automatically.
     void HandleLeave(string groupId,string memberId)
     {
-        lock(gate){
+        using(WriteState()){
             // Normally only the current owner accepts a LEAVE; while a handoff I started is still
             // pending, I also still accept one from anyone who hasn't caught up to it yet — otherwise
             // their departure would be silently dropped (see PLAN-GROUP-OWNERSHIP-TRANSFER.md).
@@ -86,7 +86,7 @@ public sealed partial class PeerEngine
     void AcceptGroup(string[] a,string sender,string fingerprint)
     {
         var members=a[5].Split(',');var name=Dec(a[4]);var version=a.Length==7?int.Parse(a[6]):0;
-        lock(gate){
+        using(WriteState()){
         if(!Trusted(sender,fingerprint)||!Uuid(a[2])||a[3]!=sender||name.Trim().Length==0||name.Length>50||members.Length>16||members.Distinct().Count()!=members.Length||members.Any(x=>!Uuid(x))||!members.Contains(Id)||!members.Contains(sender)||peers.ContainsKey(a[2])||a[2]==Id)throw new IOException("Invalid group invitation");
         if(groups.TryGetValue(a[2],out var old)){
             if(old.Owner!=sender||old.Name!=name)throw new IOException("Group membership cannot be replaced");
@@ -108,7 +108,7 @@ public sealed partial class PeerEngine
         // is moves to whatever the frame says — the sender is still authorized by matching the OLD
         // (pre-adoption) owner below, exactly once, for this specific update.
         var newOwner=a.Length==6&&Uuid(a[5])?a[5]:null;
-        lock(gate){
+        using(WriteState()){
             if(!groups.TryGetValue(a[2],out var old))return;
             if(old.Owner!=sender||!Trusted(sender,fingerprint))return;
             if(version<=old.MembersVersion)return;
@@ -161,7 +161,7 @@ public sealed partial class PeerEngine
             var v=await QueryCapability(p);
             if(v<1||(needV2&&v<2))throw new IOException($"Can't change this group's membership: {p.Name} hasn't updated to a version that supports it.");
         }
-        lock(gate){
+        using(WriteState()){
             var g=groups[groupId];if(g.Owner!=Id)throw new IOException("Only the group owner can add a member.");
             if(g.Members.Contains(memberId))return;
             if(g.Members.Length>=16)throw new IOException("This group already has 16 members.");
@@ -212,12 +212,12 @@ public sealed partial class PeerEngine
         }
         var signature=groupId.Length>0?Convert.ToBase64String(identity.Sign(CanonicalBytes(id,groupId,Id,at,text,fileName,declaredSize,hash))):"";
         var batch=recipients.Select(to=>new Message(id,Id,to,text,at,"Queued",groupId,fileName,declaredSize,hash,signature,groupId.Length>0)).ToArray();
-        lock(gate){messages.AddRange(batch);try{Save();}catch{messages.RemoveAll(m=>m.Id==id&&m.From==Id);if(fileName.Length>0)try{File.Delete(AttachmentPath(batch[0]));}catch{}throw;}}
+        using(WriteState()){messages.AddRange(batch);try{Save();}catch{messages.RemoveAll(m=>m.Id==id&&m.From==Id);if(fileName.Length>0)try{File.Delete(AttachmentPath(batch[0]));}catch{}throw;}}
         Notify();WakeDelivery();
     }
     public void ClearConversation(string conversation)
     {
-        lock(gate){var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
+        using(WriteState()){var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
         var old=messages.ToArray();var oldHidden=hidden.ToArray();foreach(var m in removed)hidden.Add(m.From+"/"+m.Id);messages.RemoveAll(m=>removed.Contains(m));
         try{Save();}catch{messages.Clear();messages.AddRange(old);hidden.Clear();hidden.UnionWith(oldHidden);throw;}
         Save(); // Replace the backup too; cleared content must not return on recovery.
@@ -230,7 +230,7 @@ public sealed partial class PeerEngine
     // is queued for delivery whenever the other side is next reachable (see Deliver).
     public void DeleteConversation(string conversation)
     {
-        lock(gate){
+        using(WriteState()){
             var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
             var oldMessages=messages.ToArray();var oldHidden=hidden.ToArray();
             peers.TryGetValue(conversation,out var oldPeer);groups.TryGetValue(conversation,out var oldGroup);
@@ -257,7 +257,7 @@ public sealed partial class PeerEngine
     // display name and profile picture. Every forgotten contact still gets a queued forget notice.
     public void DeleteAllData()
     {
-        lock(gate){
+        using(WriteState()){
             var oldMessages=messages.ToArray();var oldHidden=hidden.ToArray();
             var oldPeers=new Dictionary<string,Peer>(peers);var oldGroups=new Dictionary<string,Group>(groups);
             var oldForgotten=forgotten.ToArray();var oldPendingLeaves=new Dictionary<string,string>(pendingLeaves);
@@ -324,7 +324,7 @@ public sealed partial class PeerEngine
             if(p is null)throw new IOException("Every member must already be a verified contact.");
             if(await QueryCapability(p)<2)throw new IOException($"Can't transfer ownership: {p.Name} hasn't updated to a version that supports it.");
         }
-        lock(gate){
+        using(WriteState()){
             var g=groups[groupId];if(g.Owner!=Id)throw new IOException("Only the group owner can transfer ownership.");
             if(!g.Members.Contains(newOwnerId))throw new IOException("Choose another current member of the group.");
             var hadPending=pendingOwnershipHandoff.Add(groupId);
@@ -338,7 +338,7 @@ public sealed partial class PeerEngine
     void CheckOwnershipHandoffConvergence(string groupId)
     {
         bool converged;
-        lock(gate){
+        using(WriteState()){
             if(!pendingOwnershipHandoff.Contains(groupId))return;
             if(!groups.TryGetValue(groupId,out var g))return;
             converged=g.Members.Where(x=>x!=Id).All(m=>MemberAckedVersionLocked(groupId,m)>=g.MembersVersion);

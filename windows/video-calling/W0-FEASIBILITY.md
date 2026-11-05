@@ -91,7 +91,7 @@ advisory pages were readable instead.
 ## Reproducible review evidence / next handoff
 
 Temporary review root:
-`D:\LAN-Messenger\outputs\.build\video-feasibility\dependency-review`.
+`D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\dependency-review`.
 Packages obtained directly from official NuGet flat-container URLs, inspected
 without loading codec assemblies or restoring from a public package source:
 

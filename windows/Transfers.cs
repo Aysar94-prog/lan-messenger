@@ -109,7 +109,7 @@ public sealed partial class PeerEngine
         var rows=recipients.Select(to=>new Message(id,Id,to,caption,at,"Queued",group,name,size,hash,signature,group.Length>0)).ToArray();
         Directory.CreateDirectory(Path.GetDirectoryName(SourcePath(rows[0]))!);
         File.WriteAllBytes(SourcePath(rows[0]),protector.Protect(Encoding.UTF8.GetBytes(Path.GetFullPath(path))));
-        lock(gate){messages.AddRange(rows);try{Save();committed=true;}catch{messages.RemoveAll(m=>m.Id==id);File.Delete(SourcePath(rows[0]));throw;}}
+        using(WriteState()){messages.AddRange(rows);try{Save();committed=true;}catch{messages.RemoveAll(m=>m.Id==id);File.Delete(SourcePath(rows[0]));throw;}}
         Notify();WakeDelivery();
         }catch{if(ownedPath!=null&&!committed)try{File.Delete(ownedPath);}catch{}throw;}
     }

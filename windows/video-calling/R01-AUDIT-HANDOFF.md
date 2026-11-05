@@ -17,7 +17,7 @@ Official release `webrtc-sdk/libwebrtc`, `libwebrtc.m150.7871.03`, wrapper commi
 `070aa6d763c16027ba53c0965107658c837a4dae`.
 
 - Windows x64 ZIP downloaded to
-  `D:\LAN-Messenger\outputs\.build\video-feasibility\libwebrtc-review`.
+  `D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\libwebrtc-review`.
 - ZIP SHA256 `4cd8fce2939b67b034200b124e4559cf343387a047118755925a0551328df84d`
   **matches the official release's .shasum**.
 - DLL SHA256 `f3e2a50471e52dd9e0a1c597ba42232086063675621172940d7ce91703ed2273`.
@@ -130,7 +130,7 @@ libwebrtc core BSD and build project Apache-2.0. This is a candidate input for a
 project-owned bridge, not the m150 wrapper ABI and not yet selected.
 
 - Downloaded `webrtc.windows_x86_64.zip`, 751,214,637 bytes, temporary outputs
-  `D:\LAN-Messenger\outputs\.build\video-feasibility\upstream-m155-review`.
+  `D:\Projects AI\LAN-Messenger\outputs\.build\video-feasibility\upstream-m155-review`.
 - SHA256 `3460e4fe9b7ddf01d3071f54f5eca84c528d1f961de7224f9b345b6b466d90fa`
   matches official GitHub release asset digest (equality assertion passed).
 - Unlike the earlier input, archive includes `webrtc/VERSIONS` and a 106,383-byte

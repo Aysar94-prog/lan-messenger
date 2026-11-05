@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
   // The Activity holds no call state of its own: it binds to the service-owned CallUi, reads
   // immutable snapshots, and issues commands. The call overlay lives on the stage, so it covers
   // the people list and the chat alike.
-  CallUi callUi; String pendingCallPeerId,pendingCallAcceptId;
+  volatile CallUi callUi; String pendingCallPeerId,pendingCallAcceptId;
   String pendingVideoPeerId,pendingVideoCallId;
   Runnable pendingVideoMicAction;
   boolean pendingVideoMicGranted;
@@ -82,6 +82,15 @@ public class MainActivity extends Activity {
   final android.util.LruCache<String,Bitmap> thumbnailCache=new android.util.LruCache<String,Bitmap>(16*1024*1024){
     @Override protected int sizeOf(String key,Bitmap bitmap){return bitmap.getByteCount();}
   };
+  final java.util.concurrent.ThreadPoolExecutor thumbnailWorker=new java.util.concurrent.ThreadPoolExecutor(1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.ArrayBlockingQueue<Runnable>(16),r->{Thread thread=new Thread(r,"lan-thumbnails");thread.setDaemon(true);return thread;});
+  final Map<String,Long> pendingThumbnails=new HashMap<>();
+  final Set<String> visibleThumbnailKeys=new HashSet<>();
+  // These are the same bitmap references used by the current feed, not pixel copies.
+  // Retaining them until that feed changes prevents LRU churn from re-decoding live cards.
+  final Map<String,Bitmap> liveThumbnails=new HashMap<>();
+  final android.util.LruCache<String,Boolean> failedThumbnails=new android.util.LruCache<>(256);
+  long thumbnailGeneration;
+  void invalidateThumbnailWork(){thumbnailGeneration++;thumbnailWorker.getQueue().clear();pendingThumbnails.clear();visibleThumbnailKeys.clear();liveThumbnails.clear();lastSignature="";}
   boolean loadingEarlier;
   // People-screen side menu: Profile, About, and the persisted offline-row/group-row filters. stage
   // is the single full-screen FrameLayout the overlay is added to; menuOverlay is null while closed.
@@ -93,8 +102,8 @@ public class MainActivity extends Activity {
   MessengerService host;
   boolean bound;
   final ServiceConnection serviceConnection=new ServiceConnection(){
-    public void onServiceConnected(ComponentName name,IBinder binder){host=((MessengerService.LocalBinder)binder).host();bound=true;bindCalls();render();}
-    public void onServiceDisconnected(ComponentName name){unbindCalls();host=null;bound=false;render();}
+    public void onServiceConnected(ComponentName name,IBinder binder){host=((MessengerService.LocalBinder)binder).host();bound=true;watchEngineRendering();bindCalls();render();}
+    public void onServiceDisconnected(ComponentName name){detachEngineRendering();unbindCalls();host=null;bound=false;render();}
   };
   PeerEngine engine(){return host==null?null:host.engine;}
   final RecipientControlVisibility recipientControls=new RecipientControlVisibility();
@@ -122,7 +131,32 @@ public class MainActivity extends Activity {
     },failure);
   }
   ViewTreeObserver.OnGlobalLayoutListener keyboardListener;
-  final Runnable tick=new Runnable(){public void run(){VoiceUi.tickVoiceRecording(MainActivity.this);if(activePlayerUiRefresh!=null)activePlayerUiRefresh.run();render();if(active)ui.postDelayed(this,1000);}};
+  PeerEngine renderEngine;
+  Runnable renderCallback,previousRenderCallback;
+  CoalescedRender renderRequests;
+  volatile long renderGeneration;
+  long lastFullRenderAt;
+  final CallController.Callback callObserver=this::onCallChanged;
+  void detachEngineRendering(){
+    renderGeneration++;
+    if(renderRequests!=null)renderRequests.stop();
+    if(renderEngine!=null&&renderEngine.changed==renderCallback)renderEngine.changed=previousRenderCallback;
+    if(transferProgressWiredFor!=null&&transferProgressWiredFor.transferProgress==progressCallback)transferProgressWiredFor.transferProgress=previousProgressCallback;
+    transferProgressWiredFor=null;progressCallback=null;previousProgressCallback=null;
+    renderEngine=null;renderCallback=null;previousRenderCallback=null;renderRequests=null;
+  }
+  void watchEngineRendering(){
+    PeerEngine e=engine();if(!active||e==renderEngine)return;
+    detachEngineRendering();if(e==null)return;
+    renderEngine=e;previousRenderCallback=e.changed;long generation=renderGeneration;
+    renderRequests=new CoalescedRender(r->ui.post(r),r->ui.removeCallbacks(r),
+      ()->active&&renderGeneration==generation&&renderEngine==e&&e.changed==renderCallback,this::render);
+    renderCallback=renderRequests::request;e.changed=renderCallback;
+  }
+  void requestFullRender(){if(active){watchEngineRendering();if(renderRequests!=null&&renderEngine.changed==renderCallback)renderRequests.request();else render();}}
+  // Clocks and delayed call binding stay at one second. The five-second fallback
+  // covers service/presence state that has no reliable engine notification.
+  final Runnable tick=new Runnable(){public void run(){if(!active)return;watchEngineRendering();if(callUi==null)bindCalls();reconcileCallCameraPermission();VoiceUi.tickVoiceRecording(MainActivity.this);if(activePlayerUiRefresh!=null)activePlayerUiRefresh.run();renderCallBar();CallView.render(MainActivity.this);if(android.os.SystemClock.elapsedRealtime()-lastFullRenderAt>=5000){if(engine()==null)render();else requestFullRender();}if(active)ui.postDelayed(this,1000);}};
   int dp(int x){return (int)(x*getResources().getDisplayMetrics().density);}
   TextView label(String text,int size){TextView t=new TextView(this);t.setText(text);t.setTextColor(ink);t.setTextSize(size);t.setPadding(0,dp(6),0,dp(6));return t;}
   LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
@@ -214,7 +248,7 @@ public class MainActivity extends Activity {
   // space-constrained chat can use a single compact bar instead of always paying for the full app banner.
   // The content view is a single full-screen stage so the people side menu can overlay everything,
   // header bar included, without changing the chrome column that each screen already builds.
-  void frame(){if(root!=null)releaseImages(root);PeopleListView.closeMenu(this);if(keyboardListener!=null){getWindow().getDecorView().getViewTreeObserver().removeOnGlobalLayoutListener(keyboardListener);keyboardListener=null;}
+  void frame(){invalidateThumbnailWork();if(root!=null)releaseImages(root);PeopleListView.closeMenu(this);if(keyboardListener!=null){getWindow().getDecorView().getViewTreeObserver().removeOnGlobalLayoutListener(keyboardListener);keyboardListener=null;}
     // The call overlay lives on the stage, which frame() replaces wholesale, so its reference must
     // be dropped with the old tree. The retained terminal snapshot survives on the view-model, so
     // the end reason is still shown by the next render.
@@ -298,7 +332,7 @@ public class MainActivity extends Activity {
       if(loadingEarlier||y>dp(24)||oldY<=y||selected==null)return;
       PeerEngine engine=engine();if(engine==null)return;
       int current=visibleMessageCounts.getOrDefault(selected,10);
-      if(engine.messages(selected).size()<=current)return;
+      if(engine.recentMessages(selected,current+20).totalCount<=current)return;
       loadingEarlier=true;int previousHeight=feed.getHeight();visibleMessageCounts.put(selected,current+20);lastSignature="";render();
       scroll.post(()->{scroll.scrollTo(0,Math.max(0,feed.getHeight()-previousHeight));loadingEarlier=false;});
     });
@@ -377,7 +411,8 @@ public class MainActivity extends Activity {
     decor.getViewTreeObserver().addOnGlobalLayoutListener(keyboardListener);
   }
   PeerEngine transferProgressWiredFor;
-  void render(){reconcileCallCameraPermission();if(root==null||status==null)return;boolean networkAvailable=host!=null&&"Online".equals(host.state);if(refreshButton!=null)refreshButton.setEnabled(networkAvailable);if(addAddressButton!=null)addAddressButton.setEnabled(networkAvailable);
+  PeerEngine.TransferProgressListener progressCallback,previousProgressCallback;
+  void render(){lastFullRenderAt=android.os.SystemClock.elapsedRealtime();watchEngineRendering();reconcileCallCameraPermission();if(root==null||status==null)return;boolean networkAvailable=host!=null&&"Online".equals(host.state);if(refreshButton!=null)refreshButton.setEnabled(networkAvailable);if(addAddressButton!=null)addAddressButton.setEnabled(networkAvailable);
     // The service only creates its CallUi once it builds the LAN stack, which is several seconds
     // after the Activity has already resumed and been connected to. bindCalls() therefore finds
     // null on both of its only two callers and gives up -- and nothing ever asked again, so for the
@@ -385,17 +420,19 @@ public class MainActivity extends Activity {
     // still appeared, because CallView.render reads the service's instance directly, so the defect
     // presented as one dead button: Accept did nothing on every incoming call until the user left
     // and came back, and the notification's own Accept action was dead for as long as they did not.
-    // Retried here, on the pass that already runs once a second, so the view-model is picked up as
+    // Retried here and on the lightweight one-second tick, so the view-model is picked up as
     // soon as the service has one. bindCalls() returns immediately when there is nothing to do.
     if(callUi==null)bindCalls();
-    // A09: the call overlay is refreshed on every pass, including the one-second tick, so the
+    // A09: the call overlay is refreshed here and on the lightweight one-second tick, so the
     // duration clock advances and a snapshot change appears without any Activity-side state.
     renderCallBar();CallView.render(this);
     PeerEngine e=engine();if(e==null){status.setText(host==null?"Loading local messages…":host.problem.isEmpty()?host.state:host.problem);return;}
-    if(e!=transferProgressWiredFor){
+    if(active&&e!=transferProgressWiredFor){
       // Attachment transfers run on background connection threads, not the UI thread — marshal
       // back to update the in-flight "Sending NN%" status shown on the message's own bubble.
-      e.transferProgress=(id,done,total)->ui.post(()->{if(done>=total)transferProgress.remove(id);else transferProgress.put(id,new long[]{done,total});updateProgressLabels(e);});
+      long generation=renderGeneration;previousProgressCallback=e.transferProgress;
+      progressCallback=(id,done,total)->ui.post(()->{if(!active||generation!=renderGeneration||transferProgressWiredFor!=e)return;if(done>=total)transferProgress.remove(id);else transferProgress.put(id,new long[]{done,total});updateProgressLabels(e);});
+      e.transferProgress=progressCallback;
       transferProgressWiredFor=e;
     }
     updateProgressLabels(e);
@@ -406,19 +443,21 @@ public class MainActivity extends Activity {
       // Most recently active conversation first, like a typical chat app — groups and contacts mixed
       // together by last message time, not name/online order. {lastActivity, isGroup, id, group-or-peer}
       List<Object[]> convos=new ArrayList<>();
+      Map<String,PeerEngine.ConversationSummary> summaries=e.conversationSummaries();
+      java.util.function.ToIntFunction<String> unread=id->{PeerEngine.ConversationSummary summary=summaries.get(id);return summary==null?0:summary.unread;};
       // Presentation-time filter only, same shape as the offline-peer filter below: skipped while
       // building the visible list, but the engine keeps the group, its messages, unread count and
       // queued sends untouched, and an incoming deep link or an already-open chat still reaches it.
-      if(!hideGroups)for(PeerEngine.Group g:e.groups()){long last=0;for(PeerEngine.Message m:e.messages(g.id))if(m.time>last)last=m.time;convos.add(new Object[]{last,Boolean.TRUE,g.id,g});}
+      if(!hideGroups)for(PeerEngine.Group g:e.groups()){PeerEngine.ConversationSummary summary=summaries.get(g.id);convos.add(new Object[]{summary==null?0L:summary.lastActivity,Boolean.TRUE,g.id,g});}
       // Presentation-time filter only. An offline direct peer is skipped while building the visible
       // list, but the engine keeps the peer, its messages, unread count and queued sends untouched,
       // and an incoming deep link or an already-open chat still reaches it. Group rows are never
       // filtered by this one, so a group whose members are all offline stays reachable.
-       for(PeerEngine.Peer p:people){if(!showOffline&&"Online".equals(host.state)&&!p.online())continue;long last=0;for(PeerEngine.Message m:e.messages(p.id))if(m.time>last)last=m.time;convos.add(new Object[]{last,Boolean.FALSE,p.id,p});}
+       for(PeerEngine.Peer p:people){if(!showOffline&&"Online".equals(host.state)&&!p.online())continue;PeerEngine.ConversationSummary summary=summaries.get(p.id);convos.add(new Object[]{summary==null?0L:summary.lastActivity,Boolean.FALSE,p.id,p});}
       convos.sort((x,y)->Long.compare((Long)y[0],(Long)x[0]));
       // The preferences are part of the signature because they also decide the empty-state hint,
       // which is a rendered row of its own and would otherwise survive a toggle with the wrong wording.
-       StringBuilder signature=new StringBuilder(showOffline?"offline-shown:":"offline-hidden:").append(host.state).append(hideGroups?"groups-hidden:":"groups-shown:");for(Object[] c:convos){signature.append(c[2]).append(c[0]).append(e.unread((String)c[2]));if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];signature.append(g.name).append(g.members.length).append(e.pendingOwnershipHandoff(g.id));}else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];signature.append(p.name).append(p.online()).append(p.security());}}
+       StringBuilder signature=new StringBuilder(showOffline?"offline-shown:":"offline-hidden:").append(host.state).append(hideGroups?"groups-hidden:":"groups-shown:");for(Object[] c:convos){signature.append(c[2]).append(c[0]).append(unread.applyAsInt((String)c[2]));if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];signature.append(g.name).append(g.members.length).append(e.pendingOwnershipHandoff(g.id));}else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];signature.append(p.name).append(p.online()).append(p.security());}}
       if(signature.toString().equals(lastSignature)&&body.getChildCount()>0)return;lastSignature=signature.toString();body.removeAllViews();
       if(convos.isEmpty()){
         if(people.isEmpty()&&e.groups().isEmpty())body.addView(label("No contacts yet.\n\nOpen LAN Messenger on another phone or computer connected to the same Wi-Fi. No host computer is needed.\n\nIf your router blocks discovery, use Add by IP.",17));
@@ -426,17 +465,18 @@ public class MainActivity extends Activity {
         else body.addView(label(showOffline?"No conversations yet.\n\nOpen LAN Messenger on another phone or computer connected to the same Wi-Fi, or use Add by IP.":"No conversations to show.\n\nEvery contact is offline right now and hidden from this list, and groups may be hidden too.\n\nOpen the menu to turn on Show offline users or turn off Hide groups.",17));
       }
       for(Object[] c:convos){
-        if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];Button contact=button(g.name+"\nGroup · "+g.members.length+" members"+(e.pendingOwnershipHandoff(g.id)?" · Leaving…":""));contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));contact.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(245,243,250)));PeopleListView.addContactRow(this,contact,e.unread(g.id),"G",Color.rgb(156,124,224));contact.setOnClickListener(v->showChat(g.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(g.id,g.name,true);return true;});}
-         else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];Button contact=button(p.name+"  ·  "+("Online".equals(host.state)&&p.online()?"Online":"Offline")+"\n"+p.id.substring(0,8)+" · "+p.security());contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));String initial=p.name.isEmpty()?"?":p.name.substring(0,1).toUpperCase(Locale.ROOT);PeopleListView.addContactRow(this,contact,e.unread(p.id),PeopleListView.peerAvatarView(this,e,p,initial));contact.setOnClickListener(v->showChat(p.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(p.id,p.name,false);return true;});}
+        if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];Button contact=button(g.name+"\nGroup · "+g.members.length+" members"+(e.pendingOwnershipHandoff(g.id)?" · Leaving…":""));contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));contact.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(245,243,250)));PeopleListView.addContactRow(this,contact,unread.applyAsInt(g.id),"G",Color.rgb(156,124,224));contact.setOnClickListener(v->showChat(g.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(g.id,g.name,true);return true;});}
+         else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];Button contact=button(p.name+"  ·  "+("Online".equals(host.state)&&p.online()?"Online":"Offline")+"\n"+p.id.substring(0,8)+" · "+p.security());contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));String initial=p.name.isEmpty()?"?":p.name.substring(0,1).toUpperCase(Locale.ROOT);PeopleListView.addContactRow(this,contact,unread.applyAsInt(p.id),PeopleListView.peerAvatarView(this,e,p,initial));contact.setOnClickListener(v->showChat(p.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(p.id,p.name,false);return true;});}
       }
       return;
     }
     PeerEngine.Peer peer=null;for(PeerEngine.Peer p:people)if(p.id.equals(selected))peer=p;PeerEngine.Group group=null;for(PeerEngine.Group g:e.groups())if(g.id.equals(selected))group=g;if(peer==null&&group==null)return;
     boolean leavingPending=group!=null&&e.pendingOwnershipHandoff(group.id);
-    heading.setText(group!=null?group.name+" · "+group.members.length+" members"+(leavingPending?" · Leaving — waiting for members to catch up":""):peer.name+" · "+("Online".equals(host.state)&&peer.online()?"Online":"Offline")+" · "+peer.security());send.setEnabled(!sendBusy&&!leavingPending&&(group!=null||peer.trusted()));if(!sendBusy)refreshSendIcon();composer.setEnabled(!sendBusy&&!leavingPending);if(recordVoice!=null)recordVoice.setEnabled(send.isEnabled()&&recordingDraftId==null);List<PeerEngine.Message> messages=e.messages(selected);
-    int visibleCount=visibleMessageCounts.getOrDefault(selected,10);int start=Math.max(0,messages.size()-visibleCount);
-    StringBuilder signature=new StringBuilder(selected).append(start);for(int i=start;i<messages.size();i++){PeerEngine.Message m=messages.get(i);signature.append(m.id).append(m.status).append(e.hasAttachment(m)).append(e.downloading(m));}if(signature.toString().equals(lastSignature))return;lastSignature=signature.toString();boolean bottom=feed.getHeight()-scroll.getScrollY()-scroll.getHeight()<dp(120);releaseImages(feed);feed.removeAllViews();progressLabels.clear();
+    heading.setText(group!=null?group.name+" · "+group.members.length+" members"+(leavingPending?" · Leaving — waiting for members to catch up":""):peer.name+" · "+("Online".equals(host.state)&&peer.online()?"Online":"Offline")+" · "+peer.security());send.setEnabled(!sendBusy&&!leavingPending&&(group!=null||peer.trusted()));if(!sendBusy)refreshSendIcon();composer.setEnabled(!sendBusy&&!leavingPending);if(recordVoice!=null)recordVoice.setEnabled(send.isEnabled()&&recordingDraftId==null);int visibleCount=visibleMessageCounts.getOrDefault(selected,10);PeerEngine.MessagePage page=e.recentMessages(selected,visibleCount);List<PeerEngine.Message> messages=page.items;
+    int start=0;int hiddenCount=page.totalCount-messages.size();
+    StringBuilder signature=new StringBuilder(selected).append(hiddenCount);for(int i=start;i<messages.size();i++){PeerEngine.Message m=messages.get(i);signature.append(m.id).append(m.status).append(e.hasAttachment(m)).append(e.downloading(m));}if(signature.toString().equals(lastSignature))return;lastSignature=signature.toString();boolean bottom=feed.getHeight()-scroll.getScrollY()-scroll.getHeight()<dp(120);releaseImages(feed);feed.removeAllViews();progressLabels.clear();
     if(messages.isEmpty())feed.addView(label("Verify this device before chatting.\n\nQueued messages send after both verified devices reconnect. Delivered means saved on the other device.",17));
+    visibleThumbnailKeys.clear();
     int maxBubble=Math.min(dp(320),(int)(getResources().getDisplayMetrics().widthPixels*0.78));
     byte[] ownAvatarRaw=e.avatar();Bitmap ownAvatarBmp=ownAvatarRaw==null?null:inlineBitmap(ownAvatarRaw);
     for(int messageIndex=start;messageIndex<messages.size();messageIndex++){PeerEngine.Message m=messages.get(messageIndex);
@@ -481,6 +521,7 @@ public class MainActivity extends Activity {
       LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);View spacer=new View(this);
       if(mine){row.addView(spacer,new LinearLayout.LayoutParams(0,0,1));row.addView(card,new LinearLayout.LayoutParams(-2,-2));}else{row.addView(card,new LinearLayout.LayoutParams(-2,-2));row.addView(spacer,new LinearLayout.LayoutParams(0,0,1));}
       LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.setMargins(0,dp(5),0,dp(5));feed.addView(row,rowParams);}
+    liveThumbnails.keySet().retainAll(visibleThumbnailKeys);
     updateProgressLabels(e);
     if(bottom&&!loadingEarlier)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
   }
@@ -495,7 +536,7 @@ public class MainActivity extends Activity {
   }
   void updateProgressLabels(PeerEngine e){
     if(selected==null)return;
-    for(PeerEngine.Message m:e.messages(selected)){
+    for(PeerEngine.Message m:e.recentMessages(selected,visibleMessageCounts.getOrDefault(selected,10)).items){
       TextView view=progressLabels.get(m.id);if(view==null)continue;
       long[] progress=transferProgress.get(m.id);String note=e.downloadNote(m);
       if(e.downloading(m)){
@@ -507,7 +548,29 @@ public class MainActivity extends Activity {
   // Guarded by size: decoding an inline thumbnail means fully decrypting the attachment into
   // memory (readAttachment), which must stay off the table for anything near the 1 GB cap —
   // rendering a whole conversation's history would otherwise decrypt every large file in it.
-  Bitmap inlineBitmap(PeerEngine engine,PeerEngine.Message message){if(!PeerEngine.isImageAttachment(message)||message.fileSize>THUMBNAIL_PREVIEW_CAP||!engine.hasAttachment(message))return null;String key=message.from+"/"+message.id+"/"+message.fileHash;Bitmap cached=thumbnailCache.get(key);if(cached!=null&&!cached.isRecycled())return cached;try{Bitmap bitmap=inlineBitmap(engine.readAttachment(message));if(bitmap!=null)thumbnailCache.put(key,bitmap);return bitmap;}catch(Exception ignored){return null;}}
+  Bitmap inlineBitmap(PeerEngine engine,PeerEngine.Message message){
+    if(!PeerEngine.isImageAttachment(message)||message.fileSize>THUMBNAIL_PREVIEW_CAP||!engine.hasAttachment(message))return null;
+    String key=message.from+"/"+message.id+"/"+message.fileHash;visibleThumbnailKeys.add(key);
+    Bitmap cached=liveThumbnails.get(key);if(cached==null)cached=thumbnailCache.get(key);
+    if(cached!=null&&!cached.isRecycled()){liveThumbnails.put(key,cached);return cached;}
+    if(!active||pendingThumbnails.containsKey(key)||failedThumbnails.get(key)!=null)return null;
+    long generation=thumbnailGeneration;String conversation=selected;PeerEngine.Message snapshot=message.copy();pendingThumbnails.put(key,generation);
+    try{thumbnailWorker.execute(()->{
+      Bitmap decoded=null;boolean read=false;try{byte[] bytes=engine.readAttachment(snapshot);read=true;decoded=inlineBitmap(bytes);}catch(Exception ignored){}
+      final Bitmap bitmap=decoded;
+      final boolean decodedInput=read;
+      ui.post(()->{
+        if(!Objects.equals(pendingThumbnails.get(key),generation)){if(bitmap!=null)bitmap.recycle();return;}
+        pendingThumbnails.remove(key);
+        if(!active||generation!=thumbnailGeneration||engine()!=engine||!Objects.equals(selected,conversation)||!visibleThumbnailKeys.contains(key)){if(bitmap!=null)bitmap.recycle();return;}
+        // A transient read failure must not permanently poison a hash's decode cache.
+        if(!decodedInput)return;
+        if(bitmap==null)failedThumbnails.put(key,true);else{thumbnailCache.put(key,bitmap);liveThumbnails.put(key,bitmap);}
+        lastSignature="";requestFullRender();
+      });
+    });}catch(java.util.concurrent.RejectedExecutionException full){pendingThumbnails.remove(key);}
+    return null;
+  }
   static String formatSize(long bytes){return bytes>=1024*1024?String.format(Locale.ROOT,"%.1f MB",bytes/1024.0/1024.0):String.format(Locale.ROOT,"%.1f KB",bytes/1024.0);}
   static String formatCallDuration(long ms){long s=Math.max(0,ms/1000);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,(s%3600)/60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
   Bitmap inlineBitmap(byte[] bytes){try{BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);if(bounds.outWidth<=0||bounds.outHeight<=0||(long)bounds.outWidth*bounds.outHeight>32000000)return null;bounds.inSampleSize=1;while(bounds.outWidth/bounds.inSampleSize>1000||bounds.outHeight/bounds.inSampleSize>800)bounds.inSampleSize*=2;bounds.inJustDecodeBounds=false;return BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);}catch(Exception ignored){return null;}}
@@ -695,24 +758,28 @@ public class MainActivity extends Activity {
     if(callUi==serviceUi)return;
     unbindCalls();
     callUi=serviceUi;
-    callUi.addObserver(this::onCallChanged);
+    callUi.addObserver(callObserver);
     onCallChanged(callUi.getCurrent());
   }
 
   void unbindCalls(){
     clearCallCameraPermission();
-    if(callUi!=null)callUi.removeObserver(this::onCallChanged);
+    if(callUi!=null)callUi.removeObserver(callObserver);
     callUi=null;
   }
 
-  /** Invalidate stale camera permission actions and the render signature; tick repaints. */
+  /** Marshal call changes and request a coalesced full render without waiting for the tick. */
   void onCallChanged(CallSession snapshot){
+    long generation=renderGeneration;CallUi source=callUi;
+    ui.post(()->{if(!active||generation!=renderGeneration||source!=callUi)return;
     if(snapshot!=null&&pendingVideoCallId!=null&&!pendingVideoCallId.equals(snapshot.callId)){
       pendingVideoPeerId=null;pendingVideoCallId=null;pendingVideoMicAction=null;
     }
     callCameraPermission.reconcile(CallUi.cameraPermissionCallId(snapshot),host!=null&&"Online".equals(host.state));
-    ui.post(this::reconcileCallCameraPermission);
+    reconcileCallCameraPermission();
     lastSignature="";
+    requestFullRender();
+    });
   }
 
   String currentCallCameraId(){
@@ -1071,7 +1138,7 @@ public class MainActivity extends Activity {
       else{CallView.dismiss(this,live);}
       renderCallBar();lastSignature="";render();return;}
     if(selected!=null)showPeople();else super.onBackPressed();}
-  @Override protected void onResume(){super.onResume();active=true;if(host!=null)host.callActivityVisible(true);bindCalls();finishVideoMicrophone();finishAttachmentCamera();finishCallCameraPermission();handlePendingCallAccept();ui.removeCallbacks(tick);ui.post(tick);}
+  @Override protected void onResume(){super.onResume();active=true;watchEngineRendering();if(host!=null)host.callActivityVisible(true);bindCalls();finishVideoMicrophone();finishAttachmentCamera();finishCallCameraPermission();handlePendingCallAccept();render();ui.removeCallbacks(tick);ui.post(tick);}
 
   /** Act on a notification tap that asked to return to a call.  The call ID is revalidated, so a
    *  notification left over from a call that has already ended simply does nothing. */
@@ -1091,7 +1158,7 @@ public class MainActivity extends Activity {
   // Backgrounding forces a safe stop, same as Windows' hide-to-tray/conversation-switch triggers:
   // recording is a foreground-UI activity here (no foreground-service microphone type declared),
   // so it cannot continue meaningfully once the Activity leaves the foreground.
-  @Override protected void onPause(){super.onPause();active=false;if(host!=null)host.callActivityVisible(false);CallView.pauseVideo();ui.removeCallbacks(tick);if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);saveDraft();}
+  @Override protected void onPause(){super.onPause();active=false;detachEngineRendering();invalidateThumbnailWork();if(host!=null)host.callActivityVisible(false);CallView.pauseVideo();ui.removeCallbacks(tick);if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);saveDraft();}
    // stopVoiceRecording's real work runs on its own background thread and is not awaited here --
    // unlike Windows' FormClosed (which really does end the whole process), destroying this
    // Activity does not by itself kill the process (MessengerService keeps it alive as a
@@ -1099,7 +1166,7 @@ public class MainActivity extends Activity {
    // case. If it doesn't, ReconcileVoiceDrafts (A02) safely diagnoses the leftover
    // Recording-state entry as Invalid the next time the registry is reconciled -- acceptable,
    // matching Windows' own documented limitation here.
-   @Override protected void onDestroy(){if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);unbindCalls();CallView.forgetOverlay();if(bound)unbindService(serviceConnection);super.onDestroy();ui.removeCallbacksAndMessages(null);}
+   @Override protected void onDestroy(){active=false;detachEngineRendering();invalidateThumbnailWork();thumbnailWorker.shutdownNow();if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);unbindCalls();CallView.forgetOverlay();if(bound)unbindService(serviceConnection);super.onDestroy();ui.removeCallbacksAndMessages(null);}
   @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
     super.onRequestPermissionsResult(requestCode,permissions,results);
     if(requestCode==ATTACHMENT_CAMERA_REQUEST){

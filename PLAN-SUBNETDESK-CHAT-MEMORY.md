@@ -17,7 +17,7 @@ logs, no persistence/export added, no removal of app files or other application 
 Keep credential store independent: clearing chat must not erase deliberately saved passwords.
 Fresh versions/packages remain separate from currently running build79 until verified.
 
-Verification logs in outputs/SubnetDesk-helper-cm/checks:
+Verification logs in output/SubnetDesk-helper-cm/checks:
 chat-memory-windows-build80-final.log and chat-memory-android-build80.log.
 This task does not implement password storage, temporary codes or manual approval.
 Those approved tasks remain open in their separate plans. No all-requests completion claim.

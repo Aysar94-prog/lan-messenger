@@ -22,7 +22,7 @@ direct presence lasts 45 seconds. Queued work on a reachable peer uses existing
 edit the selected address. Normal mode remains the default. Enabling direct mode
 while Offline saves the policy without starting networking.
 
-Candidate: `D:/LAN-Messenger/outputs/LanMessenger-2.2.66-direct.apk`.
+Candidate: `D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.66-direct.apk`.
 SHA-256: `b816dcea145b4a1fb9c54d0cbccad2eb18bf8b630a6242c0069c4bc2285b3ac5`.
 v2/v3 verification passes, certificate matches Android 2.2.65.
 Earlier `-direct-dev.apk` and `-direct-test.apk` are superseded by `-direct.apk`.

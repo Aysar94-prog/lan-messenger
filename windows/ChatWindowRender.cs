@@ -19,8 +19,9 @@ sealed partial class ChatWindow
         scan.Enabled=add.Enabled=engine.Running;
         var groups=engine.Groups;
         // Most recently active conversation first, like a typical chat app — not name/online order.
-        long LastActivity(string conversation){var items=engine.Messages(conversation);return items.Length>0?items.Max(m=>m.Time):0;}
-        var entries=groups.Select(g=>new ContactItem(g.Id,g.Name,$"Group · {g.Members.Length} members"+(engine.PendingOwnershipHandoff(g.Id)?" · Leaving…":""),true,engine.Unread(g.Id),LastActivity(g.Id))).Concat(peers.Select(p=>new ContactItem(p.Id,p.Name,$"{(engine.Running&&p.Online?"Online":"Offline")} · {p.Security}",false,engine.Unread(p.Id),LastActivity(p.Id),engine.Running&&p.Online))).OrderByDescending(e=>e.LastActivity).ThenBy(e=>e.Name).ToArray();
+        var summaries=engine.ConversationSummaries();
+        PeerEngine.ConversationSummary Summary(string conversation)=>summaries.TryGetValue(conversation,out var value)?value:new();
+        var entries=groups.Select(g=>new ContactItem(g.Id,g.Name,$"Group · {g.Members.Length} members"+(engine.PendingOwnershipHandoff(g.Id)?" · Leaving…":""),true,Summary(g.Id).Unread,Summary(g.Id).LastActivity)).Concat(peers.Select(p=>new ContactItem(p.Id,p.Name,$"{(engine.Running&&p.Online?"Online":"Offline")} · {p.Security}",false,Summary(p.Id).Unread,Summary(p.Id).LastActivity,engine.Running&&p.Online))).OrderByDescending(e=>e.LastActivity).ThenBy(e=>e.Name).ToArray();
         string signature=string.Join("|",entries.Select(p=>$"{p.Id}:{p.Name}:{p.Detail}:{p.Unread}:{p.LastActivity}"))+"|"+string.Join(",",peers.Select(p=>p.Id+":"+p.ReceivedAvatarHash));
         if(signature!=lastContacts){
             rendering=true;contacts.BeginUpdate();contacts.Items.Clear();contacts.Items.AddRange(entries);for(int i=0;i<contacts.Items.Count;i++)if(((ContactItem)contacts.Items[i]).Id==selected)contacts.SelectedIndex=i;contacts.EndUpdate();rendering=false;lastContacts=signature;
@@ -39,16 +40,17 @@ sealed partial class ChatWindow
         RenderVoicePanel();
         if(peer==null&&group==null){heading.Text="Your conversations, together";return;}
         heading.Text=group!=null?$"{group.Name} · {group.Members.Length} members"+(leavingPending?" · Leaving — waiting for members to catch up":""):$"{peer!.Name} · {(engine.Running&&peer.Online?"Online":"Offline")}";
-        var items=engine.Messages(selected!);
         // Per-conversation view state: newest N rendered, scroll position, cached cards.
-        if(!chatViews.TryGetValue(selected!,out var current)){current=new ChatViewState(selected!,Math.Min(InitialVisibleMessages,items.Length),0,feed.Width,TimestampMs(),true);chatViews[selected!]=current;}
+        if(!chatViews.TryGetValue(selected!,out var current)){current=new ChatViewState(selected!,InitialVisibleMessages,0,feed.Width,TimestampMs(),true);chatViews[selected!]=current;}
+        var page=engine.RecentMessages(selected!,Math.Max(InitialVisibleMessages,current.VisibleCount));
+        var items=page.Items;
         // A chat first opened with fewer than ten messages must grow up to ten
         // as new messages arrive; keep any older pages the user has loaded.
-        var visibleCount=Math.Min(items.Length,Math.Max(InitialVisibleMessages,current.VisibleCount));
+        var visibleCount=Math.Min(page.TotalCount,Math.Max(InitialVisibleMessages,current.VisibleCount));
         if(current.VisibleCount<visibleCount){current=current with{VisibleCount=visibleCount};chatViews[selected!]=current;}
-        int start=items.Length-visibleCount;
+        int start=page.TotalCount-visibleCount;
         bool moreOlder=start>0;
-        var slice=items.Skip(start);
+        var slice=items.AsEnumerable();
         var signatureFeed=selected+":"+feed.Width+":"+start+":"+string.Join("|",slice.Select(m=>m.From+":"+m.Id+":"+m.Status+":"+(m.FileName.Length>0?engine.HasAttachment(m)+":"+engine.Downloading(m):"")));
         if(lastFeed!=signatureFeed){lastFeed=signatureFeed;
             bool reset=feedConversation!=selected||feedWidth!=feed.Width;
@@ -122,11 +124,13 @@ sealed partial class ChatWindow
     void LoadOlderPage()
     {
         if(selected==null||loadingOlder)return;
-        if(!chatViews.TryGetValue(selected,out var view)||view.VisibleCount>=engine.Messages(selected).Length)return;
+        if(!chatViews.TryGetValue(selected,out var view))return;
         if(-feed.AutoScrollPosition.Y>24)return;
+        int total=engine.RecentMessages(selected,view.VisibleCount+OlderPageSize).TotalCount;
+        if(view.VisibleCount>=total)return;
         loadingOlder=true;
         try{
-            chatViews[selected]=view with{VisibleCount=Math.Min(engine.Messages(selected).Length,view.VisibleCount+OlderPageSize)};
+            chatViews[selected]=view with{VisibleCount=Math.Min(total,view.VisibleCount+OlderPageSize)};
             lastFeed="";Render();
         }finally{loadingOlder=false;}
     }

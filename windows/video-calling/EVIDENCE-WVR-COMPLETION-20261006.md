@@ -60,13 +60,13 @@ it belongs to this Windows video task; this checkpoint does not attribute all to
 
 After the known group failure, group_migration_broadcast, ownership_transfer and
 offline_lifecycle passed individually in
-`D:/LAN-Messenger/outputs/.build/windows-video-completion-final-20261006`.
+`D:/Projects AI/LAN-Messenger/outputs/.build/windows-video-completion-final-20261006`.
 The older WindowsUi suite initially hit port 43872 occupied by the development app;
 the owned app was stopped and this suite passed on retry (exit 0). This is distinct
 from the new WindowsCallUi 9/9 result above.
 
 Native verified artifact:
-`D:/LAN-Messenger/outputs/.build/video-media/bridge-d50ab22f26fc46978ab695998b7956af/LanMessenger.WebRtc.Native.dll`
+`D:/Projects AI/LAN-Messenger/outputs/.build/video-media/bridge-d50ab22f26fc46978ab695998b7956af/LanMessenger.WebRtc.Native.dll`
 
 SHA-256: `5405ff31f0abaf74e08033a6a8fab51cd557e52d7de9b19ce7510d09c1b4ea7a`.
 The folder retains the exact compiled source snapshot, compiler arguments, library hash, notices,
@@ -76,7 +76,7 @@ PDB, map and build logs. Earlier artifacts were preserved.
 
 SM-A075F USB serial `R8YY80A8VLB` appeared during execution. Installed version was observed as
 2.2.69/code96 (not assumed code97). ARM64 dev candidate:
-`D:/LAN-Messenger/outputs/LanMessenger-2.2.71-wvc-completion-dev.apk`.
+`D:/Projects AI/LAN-Messenger/outputs/LanMessenger-2.2.71-wvc-completion-dev.apk`.
 
 The original signer was verified:
 `7f4a07943d01da1266e4f2d3ce757165c9619c9a4ef74e741c58f8eee08d4161`.

@@ -2,8 +2,8 @@ param(
   [string]$SdkRoot = 'C:\Program Files (x86)\Android\android-sdk',
   [string]$JdkRoot = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14',
   [string]$BuildRoot = (Join-Path $PSScriptRoot '..\..\outputs\.build\android'),
-  [string]$VersionName = '3.0.0',
-  [int]$VersionCode = 99,
+  [string]$VersionName = '3.1',
+  [int]$VersionCode = 108,
   [switch]$GenerateDevelopmentKey,
   [switch]$Arm64Only
 )
@@ -19,10 +19,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$keyFile = Join-Path $PSScriptRoot '..\.private\development.keystore'
+$keyFile = Join-Path $PSScriptRoot '..\..\tools\private\development.keystore'
 if (!(Test-Path -LiteralPath $keyFile)) {
   if (!$GenerateDevelopmentKey) {
-    throw 'Existing signing key not found. Restore it to .private\development.keystore to preserve upgrade compatibility. Use -GenerateDevelopmentKey only for a separate new development installation.'
+    throw 'Existing signing key not found. Restore it to ..\tools\private\development.keystore to preserve upgrade compatibility. Use -GenerateDevelopmentKey only for a separate new development installation.'
   }
   New-Item -ItemType Directory -Force (Split-Path -Parent $keyFile) | Out-Null
   & "$JdkRoot\bin\keytool.exe" -genkeypair -keystore $keyFile -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=LAN Messenger Development,O=LAN Messenger,C=US'

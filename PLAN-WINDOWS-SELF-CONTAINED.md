@@ -8,7 +8,7 @@ WP-01/02 complete: official runtime packs9.0.9 restored via temporary release co
 proper self-contained win-x64 publish, includedFrameworks and coreclr/hostfxr present.
 WP-03 local startup passed with package-local runtime modules and missing DOTNET_ROOT;
 clean no-.NET VM/call/camera acceptance remains pending. WP-04 packaging in progress,
-outputs D:\Projects AI\LAN-Messenger\outputs; Android unchanged.
+outputs D:\Projects AI\LAN-Messenger\output; Android unchanged.
 See PLAN-SEND-FOLDER.md release checkpoint and release3.0.10 logs under D:\BuildCache.
 
 # Windows portable with bundled .NET
@@ -27,6 +27,6 @@ Android and shared protocol are unaffected.
 | WP-01 Review publish dependencies | Windows | Pending | Explicit start | Check SDK/runtime packs and offline NuGet feed; resolve required packs without changing machine settings | Publish inputs available; document package constraints |
 | WP-02 Publish self-contained x64 | Windows | Pending | WP-01 | Bundle Windows Desktop runtime; preserve native/media assets and existing app behavior; choose release identity before packaging | Publish succeeds; runtime and native dependencies included |
 | WP-03 Verify portable startup | Windows | Pending | WP-02 | Use Windows environment without installed .NET Desktop runtime where available | App opens without download prompt; check chat, voice and video; distinguish static checks from actual device acceptance |
-| WP-04 Package and record | Windows | Pending | WP-03 | ZIP and SHA256 under D:\LAN-Messenger\outputs; update Windows/project status | ZIP contents/hashes verified; unresolved device checks stated; Android remains unchanged |
+| WP-04 Package and record | Windows | Pending | WP-03 | ZIP and SHA256 under D:\Projects AI\LAN-Messenger\output; update Windows/project status | ZIP contents/hashes verified; unresolved device checks stated; Android remains unchanged |
 
 No application code edits, publish/build or runtime installation performed.

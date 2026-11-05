@@ -18,7 +18,7 @@ LAN ICE/DTLS-SRTP, not adb forwarding. Windows x64 uses pinned M155 native input
 Android test APK uses M150. Generated 320x240 moving frames, no physical camera.
 Audio capture/playout uses real devices; RTP counters are not audible acceptance.
 
-| Original caller / video offer origin | Evidence directory under outputs/.build/video-feasibility/evidence | Windows decoded / motion | Android decoded / motion | Result |
+| Original caller / video offer origin | Evidence directory under output/.build/video-feasibility/evidence | Windows decoded / motion | Android decoded / motion | Result |
 |---|---|---|---|---|
 | Android / Windows | paired-c77d4e0320f149419c4b9b4053677b6b | 86 / 85 | 91 / 90 | PASS |
 | Windows / Android | paired-74257b8f512140d1b93f9d5e9c6a3181 | 88 / 87 | 97 / 96 | PASS |
@@ -54,7 +54,7 @@ failed evidence, not a pass. No failed evidence was deleted.
 ## Reproduction and artifacts
 
 Explicit build: tests/video-feasibility/windows/build-probe.ps1.
-Native output directory: outputs/.build/video-feasibility/windows-probe-f76db67782324c3ea8bb7d7df5063854.
+Native output directory: output/.build/video-feasibility/windows-probe-f76db67782324c3ea8bb7d7df5063854.
 lm-native-endpoint.dll SHA256:
 `42381b7e85f0ed860c8ef012d5d4bd35a3cef03ccfb270130c197f087797000a`.
 This is the first paired revision. Resource-bound hardening then rebuilt the DLL:
@@ -63,7 +63,7 @@ Its offline clean publish is clean-publish-0102e79d5f904808b6828a3a131f22ed
 under the native output directory. Codec/ABI/endpoint tests and clean-folder
 load/teardown passed. Paired exact-rebuild Windows caller/Android video offer
 also passed in paired-d10513aabd9b4ecfb48531a527d43d41 (same evidence root).
-APK: outputs/.build/video-feasibility/android-69cf518390ec40d295103992df238b0c/VideoFeasibility.apk,
+APK: output/.build/video-feasibility/android-69cf518390ec40d295103992df238b0c/VideoFeasibility.apk,
 SHA256 `a3e1a2edadb85fb0b96799ca2345a311896fdf611cd5b2cc28827fd86c4f481e`.
 Build used v2/v3 throwaway signing, never production signing inputs.
 
@@ -127,7 +127,7 @@ R03 and production migration safety acceptance remain OPEN. The phone/PC
 test stopped cleanly and production package remained unchanged.
 
 Windows production Release build passed, existing CS1998 warning only. All 44
-Android production Java sources freshly compiled into outputs/.build/video-feasibility/
+Android production Java sources freshly compiled into output/.build/video-feasibility/
 production-end-compile-85646b38e3834cc88458b13a0646b862 (not an APK/release).
 Unchanged cached production CallCheck rerun: 408 PASS/0 FAIL; draft contract
 43 PASS/0 FAIL and A03 permission gate 18 PASS/0 FAIL. Native cap=4 rejected the

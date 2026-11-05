@@ -123,7 +123,7 @@ Incoming decision order:
 | V05 | Android | Planned | V04 | Physical two-device acceptance on target API 34+: voice and video auto-answer, visible ongoing notification/privacy indicators, front/rear/on/off, speaker on/off, local override, revoke during call, screen locked/background fallback, app force-stop, and key-change denial. Record OEM/device/API limitations explicitly. |
 | V06 | Windows | Blocked by T08 | T08 | Physical Windows/Android acceptance in both call directions; speaker route first, camera controls only on the completed production Windows video stack. Include webcam privacy denial/device loss and high-DPI icon checks. |
 | V07 | Both | Planned | L02/L03 | Clean builds inspect packaged icon resources and published executable; visual acceptance on actual Android launcher/settings and Windows Explorer/taskbar/tray. |
-| V08 | Both | Planned | V01-V07 | Full platform regression and interoperability suite. A release is blocked by any authentication, revocation, hidden-capture, teardown, or false-state-reporting failure. Preserve Android signing certificate continuity; produce outputs only under `D:\LAN-Messenger\outputs`; local commit only unless push is requested. |
+| V08 | Both | Planned | V01-V07 | Full platform regression and interoperability suite. A release is blocked by any authentication, revocation, hidden-capture, teardown, or false-state-reporting failure. Preserve Android signing certificate continuity; produce outputs only under `D:\Projects AI\LAN-Messenger\output`; local commit only unless push is requested. |
 
 ## Android feasibility note
 

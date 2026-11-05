@@ -54,7 +54,7 @@ public sealed partial class PeerEngine
         var to = isCaller ? peerId : Id;
         var marker = CallLogMarker.Encode(isCaller, connected, durationMs);
         var m = new Message(Guid.NewGuid().ToString(), from, to, "", Now, "Delivered", "", marker, 0, "", "", false);
-        lock (gate)
+        using(WriteState())
         {
             messages.Add(m);
             try { Save(); } catch { messages.Remove(m); return; }

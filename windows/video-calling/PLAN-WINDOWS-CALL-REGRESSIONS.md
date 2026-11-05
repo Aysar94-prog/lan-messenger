@@ -272,7 +272,7 @@ automated substitute exists, so MT1/MT2 are the acceptance gate for T1–T5, not
   **all four discard the exception**. Symptom A was only provable by reading a real SDP through the
   real validator; the shipped diagnostic log records state, never cause.
 - `CallVideoNativeBridge.FindLatestBridgeDll()` (`CallVideoNativeBridge.cs:45-63`) hardcodes
-  `D:\LAN-Messenger\outputs\.build\video-media`. On any other machine it returns null and video
+  `D:\Projects AI\LAN-Messenger\outputs\.build\video-media`. On any other machine it returns null and video
   silently stays off. Not a cause here, but it means the production switch is not portable.
 - `CallVideoNativeBridge._buffer` (`:42`, written at `:114`) is a single 131072-byte shared buffer
   with **no lock**, while `CallVideoNativeMedia.PollNative` calls the bridge from a 100 ms timer
