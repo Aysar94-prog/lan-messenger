@@ -1,7 +1,7 @@
 param(
   [string]$SdkRoot = 'C:\Program Files (x86)\Android\android-sdk',
   [string]$JdkRoot = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14',
-  [string]$OutputDir = (Join-Path $PSScriptRoot '..\..\outputs'),
+  [string]$OutputDir = (Join-Path $PSScriptRoot '..\..\outputs\.build\android-release'), # Move to outputs\new once validated.
   [string]$BuildRoot = (Join-Path $PSScriptRoot '..\..\outputs\.build\android-voice'),
   [string]$VersionName = '3.2',
   [int]$VersionCode = 109,
@@ -48,7 +48,7 @@ $buildId = [Guid]::NewGuid().ToString('N')
 $classesDir = Join-Path $BuildRoot "classes-$buildId"
 $dexDir = Join-Path $BuildRoot "dex-$buildId"
 $libDir = Join-Path $BuildRoot "lib-$buildId"
-New-Item -ItemType Directory -Force $BuildRoot,$classesDir,$dexDir,$libDir | Out-Null
+New-Item -ItemType Directory -Force $OutputDir,$BuildRoot,$classesDir,$dexDir,$libDir | Out-Null
 
 # --- AAR integration (A03b) ---
 $aarDir = Join-Path $PSScriptRoot '..\..\outputs\.build\aar-cache\webrtc-150.7871.01'

@@ -10,15 +10,16 @@ folder sending 44; Android UI tools 56 and lifecycle on the API 36 emulator; upg
 Skipped: one Windows UI step, "Retry online after the port is released", because the user's own app
 held port 43872.
 Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
-Not installed anywhere and not pushed; the user's running 3.1 and its data were not touched.
-Outputs: ../outputs/LanMessenger-3.2-Windows.zip, LanMessenger-3.2.apk, LanMessenger-3.2-Source.zip,
+Not installed anywhere. Commit a04f8b3 was pushed to main on 2026-12-26; the user's running 3.1 and its data were not touched.
+Outputs (sorted into new and old on 2026-12-26; earlier releases are in ../outputs/old/LAN-Messenger-<version>,
+list of moves in ../outputs/old/MOVED-2026-12-26.csv): ../outputs/new/LAN-Messenger-3.2/LanMessenger-3.2-Windows.zip, LanMessenger-3.2.apk, LanMessenger-3.2-Source.zip,
 RELEASE-NOTES-3.2.md, SHA256SUMS-3.2.txt. Evidence: ../outputs/.build/improve-20261226.
 Next: the user tries 3.2 on their devices; push and a Linux 3.2 only when requested.
 Commands (from source): dotnet build tests/CsharpHarness/CsharpHarness.csproj -c Release --configfile
 NuGet.Config -o <root>/csharp; javac as in tests/run.ps1; python tests/run_parallel.py <java> <classes>
 <root>/csharp/CsharpHarness.dll <root>; WindowsUi.dll <results> --gallery; publish: dotnet publish
 windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile
-windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/LanMessenger-3.2-Windows,
+windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/new/LAN-Messenger-3.2/LanMessenger-3.2-Windows,
 then add LanMessenger.WebRtc.Native.dll and its two notices from the 3.1 folder. Android: android/build.ps1.
 2026-11-06 Asia/Hebron — LINUX 3.1.0 BUILD1 IMPLEMENTED, INSTALLED AND TESTED.
 Native Avalonia Linux desktop, direct reuse of current C# engine, Linux Secret Service
