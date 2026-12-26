@@ -10,19 +10,21 @@ E covers reliability only. S1 comes from Claude's reading of the connection code
 "Reproduced" means shown by a throwaway probe with disposable profiles on this PC. "Code" means followed in the
 source only. "Not confirmed" means Astra's claim, not checked far enough by Claude.
 
-Nothing here is fixed. The user has been told and chooses.
+Of 42 findings, the 7 High ones are fixed (first table). The 25 Medium and 10 Low ones are open; the user chose to leave them.
 
-## High
+## Fixed after 3.3.3, not released yet
 
-| Id | Platform | Problem | Basis |
+All seven High findings. Each has a check that failed on the code of 3.3.3 and passes now.
+
+| Id | Platform | What happens now | Check |
 |---|---|---|---|
-| U1 | Windows | Closing the call window leaves the call and the microphone on. | Code |
-| U2 | Windows, Android | Clearing a chat while a file is still being prepared does not stop it: the file is stored and sent afterwards. | Reproduced (C#) |
-| E2 | Windows | A paused download whose chosen file was replaced by the user's own shorter file: Resume erases that file. | Reproduced |
-| E4 | Windows, Android | In a group everybody else has left, Send reports success and empties the box, but the text is saved nowhere. | Reproduced (C#) |
-| E6 / L3 | All | With about 442 group messages in 7 days the catch-up request passes the 16,384-byte limit, so a member who was away no longer gets missed messages from the others. | Reproduced: works with 1 message, fails with 452 |
-| L4 | Linux | A recorded voice message cannot be sent: "Call from invalid thread". | Reproduced |
-| L10 | Linux | The message box is shared by all chats, so text meant for one person can go to another. | Code |
+| U1 | Windows | Closing the call window cancels, declines or hangs up. Each window belongs to one call, so a call that starts right after another gets its own. | `tests/WindowsCallUi/CloseWindowCheck.cs` |
+| U2 | All | A file still being prepared when its chat is cleared or deleted, or all data is deleted, is not sent and not kept; the user is told. | `SafetyCheck`, C# and Java |
+| E2 | All | Resume continues only in a file that begins as the paused download did. Any other file is left as it is, and the next download asks for a place. Android had the same fault. A download paused by 3.3.3 or older has no record of its beginning: only the size can be checked. | `SafetyCheck`, C# and Java |
+| E4 | All | Sending to a group without other members is refused with a message, and the text stays in the box. | `SafetyCheck`, C# and Java |
+| E6 / L3 | All | A long list of known messages goes in several frames (`SYNCREQ3`, PROTOCOL.md). A 3.3.3 or older member still answers, with its newest page, at most once a minute. A device that itself runs 3.3.3 or older and has over about 440 recent messages still cannot ask. | `tests/group_catch_up.py` |
+| L4 | Linux | A voice draft is sent with the words in the box. | `tests/LinuxWindow` |
+| L10 | Linux | Each chat keeps its own unsent words. They are kept only while the app is open. | `tests/LinuxWindow` |
 
 ## Medium
 

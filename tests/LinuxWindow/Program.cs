@@ -111,5 +111,35 @@ internal static class LinuxWindowCheck
         Check(Texts().Contains("Line 11")&&!Texts().Contains("Line 5\n"),"the window loads the last 30");Press("Load older messages");
         await Until(()=>Texts().Contains("Line 5\n"),"and older ones on request");
         Draw("chat-long");
+
+        // Words that are not sent yet belong to their chat. These parts run to the end even when one fails.
+        var wrong=new List<string>();async Task Soft(Func<bool> test,string name){for(int i=0;i<50&&!test();i++)await Task.Delay(100);if(test())Check(true,name);else{wrong.Add(name);Console.WriteLine("FAIL: "+name);}}
+        var app=(ClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;string Box()=>compose.Text??"";
+        async Task Answer(string label){
+            for(int i=0;i<50;i++){
+                var button=app.Windows.Where(w=>w!=window).SelectMany(w=>w.GetVisualDescendants().OfType<Button>()).FirstOrDefault(b=>label=="*"?b.Content is string:b.Content as string==label);
+                if(button!=null){button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Task.Delay(200);return;}
+                await Task.Delay(100);
+            }
+            throw new Exception("No dialog offers "+label);
+        }
+        Open("Sara");compose.Text="Only for Sara";Open("Omar");await Soft(()=>Box()=="","another chat does not show the words typed for Sara");
+        compose.Text="Only for Omar";Open("Sara");await Soft(()=>Box()=="Only for Sara","they are there again on return");
+        Open("Omar");await Soft(()=>Box()=="Only for Omar","and so are the words of the other chat");
+        Press("Send");Open("Sara");await Soft(()=>omar.Messages(engine.Id).Any(m=>m.Text=="Only for Omar"),"they go to the chat they were typed in");
+        await Soft(()=>Box()=="Only for Sara"&&!sara.Messages(engine.Id).Any(m=>m.Text.StartsWith("Only for")),"switching while they are sent keeps the words of the open chat");
+        Open("Omar");await Soft(()=>Box()=="","and the sent ones are gone");
+
+        Open("Sara");var draft=engine.CreateVoiceDraft(sara.Id,false);var writer=engine.OpenVoiceDraftWriter(draft);
+        for(int i=0;i<50;i++)await writer.WriteFrame(new byte[640]);await writer.CloseAsync();engine.FinalizeVoiceDraft(draft);
+        compose.Text="About the recording";Press("Voice drafts");await Answer("*");await Answer("Send");
+        await Soft(()=>sara.Messages(engine.Id).Any(m=>m.Text=="About the recording"&&m.FileName.EndsWith(".wav")),"a voice draft is sent with the words in the box");
+        await Soft(()=>Box()=="","and the box is empty afterwards");
+        foreach(var open in app.Windows.Where(w=>w!=window).ToArray())open.Close();
+
+        // A deleted contact that is still online announces itself and is listed again, unverified.
+        omar.GoOffline();Open("Omar");compose.Text="Never sent";Press("Delete / Leave");await Answer("Continue");await Until(()=>people.ItemCount==2,"a contact is deleted");
+        await Soft(()=>Box()=="","and what was typed for it is gone");
+        Check(wrong.Count==0,"every chat keeps its own words, and voice drafts are sent"+(wrong.Count>0?": "+string.Join("; ",wrong):""));
     }
 }

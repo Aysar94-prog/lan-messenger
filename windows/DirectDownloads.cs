@@ -8,21 +8,34 @@ namespace LanMessenger;
 public sealed partial class PeerEngine
 {
     const int DirectBlock=256*1024;
-    sealed record DestinationState(string Path="",bool Complete=false,bool Fast=false);
+    // Head: the hash of the first block, recorded before it is written, or null in a record from 3.3.3 or older.
+    sealed record DestinationState(string Path="",bool Complete=false,bool Fast=false,string? Head="");
     readonly ConcurrentDictionary<string,DestinationState> destinations=new();
     sealed class DestinationRequiredException:IOException {public DestinationRequiredException():base("Choose a download destination. Both devices need the latest version for Fast file."){} }
     sealed class DestinationStorageException(Exception cause):IOException("Cannot write the selected destination: "+cause.Message,cause);
     string DestinationRecord(Message m)=>AttachmentPath(m)+".destination";
     DestinationState Destination(Message m)=>destinations.GetOrAdd(m.From+"/"+m.Id,_=>{
         try{if(!File.Exists(DestinationRecord(m)))return new();var fields=Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(DestinationRecord(m)))).Split('\t');
-            if(fields.Length==4&&fields[0]=="LMDST1")return new(Dec(fields[1]),fields[2]=="1",fields[3]=="1");}catch{}
+            if(fields.Length==4&&fields[0]=="LMDST1")return new(Dec(fields[1]),fields[2]=="1",fields[3]=="1",null);
+            if(fields.Length==4&&fields[0]=="LMDST2")return new(Dec(fields[1]),false,fields[2]=="1",fields[3]);}catch{}
         return new();
     });
-    void SetDestination(Message m,string path,bool complete,bool fast){
+    // A finished download keeps the first form, which an older version can read.
+    void SetDestination(Message m,string path,bool complete,bool fast,string? head=null){
         var record=DestinationRecord(m);Directory.CreateDirectory(Path.GetDirectoryName(record)!);
-        var bytes=protector.Protect(Encoding.UTF8.GetBytes($"LMDST1\t{Enc(path)}\t{(complete?1:0)}\t{(fast?1:0)}"));
+        var bytes=protector.Protect(Encoding.UTF8.GetBytes(complete||head==null?$"LMDST1\t{Enc(path)}\t{(complete?1:0)}\t{(fast?1:0)}":$"LMDST2\t{Enc(path)}\t{(fast?1:0)}\t{head}"));
         var temp=record+".tmp";using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write)){output.Write(bytes);output.Flush(true);}File.Move(temp,record,true);
-        destinations[m.From+"/"+m.Id]=new(path,complete,fast);
+        destinations[m.From+"/"+m.Id]=new(path,complete,fast,head);
+    }
+    static string Head(byte[] block,int count)=>Convert.ToHexString(SHA256.HashData(block.AsSpan(0,count))).ToLowerInvariant();
+    // What a paused download leaves has the recorded beginning; without a record, it is whole blocks or all of it.
+    // Anything else is a file the user put there meanwhile, which must not be touched.
+    static async Task<bool> IsPaused(Message m,FileStream file,string? head,CancellationToken cancel)
+    {
+        int first=(int)Math.Min(DirectBlock,m.FileSize);if(file.Length==0)return true;
+        if(file.Length<first||file.Length>m.FileSize)return false;
+        if(head==null)return file.Length%DirectBlock==0||file.Length==m.FileSize;
+        var data=new byte[first];file.Position=0;await file.ReadExactlyAsync(data,cancel);return Head(data,first)==head;
     }
     public string SavedDestination(Message m){var state=Destination(m);if(state.Complete&&File.Exists(state.Path))return state.Path;
         if(m.From==Id&&File.Exists(SourcePath(m)))try{var path=Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(SourcePath(m))));if(File.Exists(path))return path;}catch{}
@@ -81,15 +94,16 @@ public sealed partial class PeerEngine
             CheckDirectActive(m,cancel.Token);var previous=Destination(m);bool fresh=!string.Equals(previous.Path,destination,StringComparison.OrdinalIgnoreCase);
             bool cached=HasAttachment(m)&&!previous.Complete;
             using var output=new FileStream(destination,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read,DirectBlock,FileOptions.Asynchronous);
-            if(fresh){output.SetLength(0);SetDestination(m,destination,false,IsFastAttachment(m));}
+            var head=fresh?"":previous.Head;
+            if(!fresh&&!await IsPaused(m,output,head,cancel.Token)){ForgetDestination(m);throw new IOException("The file saved there is no longer this download, so it was left as it is. Download again and choose where to save it.");}
+            if(fresh){output.SetLength(0);SetDestination(m,destination,false,IsFastAttachment(m),head);}
             if(cached){
                 output.SetLength(0);output.Position=0;
                 using var input=OpenContent(m);using var cachedHash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);var data=new byte[DirectBlock];long at=0;
-                while(at<m.FileSize){CheckDirectActive(m,cancel.Token);int count=(int)Math.Min(data.Length,m.FileSize-at);await input.ReadExactlyAsync(data.AsMemory(0,count),cancel.Token);await output.WriteAsync(data.AsMemory(0,count),cancel.Token);cachedHash.AppendData(data,0,count);at+=count;ReportProgress(m.Id,at,m.FileSize);}
+                while(at<m.FileSize){CheckDirectActive(m,cancel.Token);int count=(int)Math.Min(data.Length,m.FileSize-at);await input.ReadExactlyAsync(data.AsMemory(0,count),cancel.Token);if(at==0)SetDestination(m,destination,false,IsFastAttachment(m),head=Head(data,count));await output.WriteAsync(data.AsMemory(0,count),cancel.Token);cachedHash.AppendData(data,0,count);at+=count;ReportProgress(m.Id,at,m.FileSize);}
                 if(Convert.ToHexString(cachedHash.GetHashAndReset()).ToLowerInvariant()!=m.FileHash)throw new IOException("Stored file is damaged");
                 FinishDirect(m,output,destination,IsFastAttachment(m),cancel.Token);return;
             }
-            if(output.Length>m.FileSize)throw new IOException("Destination changed; choose a new file");
             long done=output.Length==m.FileSize?output.Length:output.Length/DirectBlock*DirectBlock;output.SetLength(done);output.Position=0;
             using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);var buffer=new byte[DirectBlock];long scanned=0;
             while(scanned<done){int n=await output.ReadAsync(buffer.AsMemory(0,(int)Math.Min(buffer.Length,done-scanned)),cancel.Token);if(n==0)throw new EndOfStreamException();hash.AppendData(buffer,0,n);scanned+=n;}
@@ -107,7 +121,7 @@ public sealed partial class PeerEngine
                     var header=response.Split('\t');
                     if(header.Length<6||header[0]!="LM4"||header[1]!="DIRECT"||header[2]!=m.Id||header[3]!=done.ToString()||header[4]!=(m.FileSize-done).ToString())throw new IOException("Invalid file response");
                     fast=header[5]=="RAW";if(!(fast&&header.Length==8||header[5]=="TLS"&&header.Length==6))throw new IOException("Invalid transfer mode");
-                    try{SetDestination(m,destination,false,fast);}catch(Exception error){throw new DestinationStorageException(error);}
+                    try{SetDestination(m,destination,false,fast,head);}catch(Exception error){throw new DestinationStorageException(error);}
                     using var raw=fast?new TcpClient(new IPEndPoint(bind,0)){NoDelay=true}:null;
                     if(raw!=null)Track(raw);
                     using var abortRaw=cancel.Token.Register(()=>raw?.Dispose());Stream payload=tls;
@@ -121,6 +135,7 @@ public sealed partial class PeerEngine
                     while(done<m.FileSize){
                         CheckDirectActive(m,cancel.Token);if(!Trusted(peer.Id,tls.PeerFingerprint))throw new IOException("Device verification changed");
                         int count=(int)Math.Min(buffer.Length,m.FileSize-done);await guarded.ReadExactlyAsync(buffer.AsMemory(0,count),cancel.Token);CheckDirectActive(m,cancel.Token);
+                        if(done==0)try{SetDestination(m,destination,false,fast,head=Head(buffer,count));}catch(Exception error){throw new DestinationStorageException(error);}
                         try{await output.WriteAsync(buffer.AsMemory(0,count),cancel.Token);}catch(IOException error){try{output.SetLength(done);output.Position=done;}catch{}throw new DestinationStorageException(error);}
                         hash.AppendData(buffer,0,count);done+=count;ReportProgress(m.Id,done,m.FileSize);
                     }

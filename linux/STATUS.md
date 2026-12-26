@@ -1,3 +1,10 @@
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+Here: voice drafts are sent; each chat keeps its own unsent words; and the shared engine's fixes: nothing is sent after
+its chat was cleared, Resume leaves a replaced file alone, a group without other members refuses messages, group
+catch-up works with a long history. Checked with the real window on Windows, not on Linux. The built 3.3.3 packages
+do not have this.
+Checks, evidence and what was not run: first entry of PROJECT_STATUS.md. Findings: REVIEW-3.3.3-FINDINGS.md.
+
 2026-12-26 +02:00 Claude — LINUX 3.3.3 BUILT WITH THE CURRENT ENGINE; WHOLE APP REVIEWED WITH ASTRA.
 Implemented: Linux version 3.3.3 with the shared engine of Windows 3.3.3; About shows the project file's version.
 The packages are now written by linux/package.py, on Windows or Linux; package.sh calls it. New: tests/LinuxWindow.

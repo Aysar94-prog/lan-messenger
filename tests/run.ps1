@@ -89,6 +89,8 @@ try {
   Check-Result
   python tests/group_membership.py "$JdkRoot\bin\java.exe" "$TestRoot\java" "$TestRoot\csharp\CsharpHarness.dll" $TestRoot
   Check-Result
+  python tests/group_catch_up.py "$JdkRoot\bin\java.exe" "$TestRoot\java" "$TestRoot\csharp\CsharpHarness.dll" $TestRoot
+  Check-Result
   python tests/group_migration_broadcast.py "$JdkRoot\bin\java.exe" "$TestRoot\java" "$TestRoot\csharp\CsharpHarness.dll" $TestRoot
   Check-Result
   python tests/ownership_transfer.py "$JdkRoot\bin\java.exe" "$TestRoot\java" "$TestRoot\csharp\CsharpHarness.dll" $TestRoot
@@ -106,6 +108,8 @@ try {
   dotnet "$TestRoot\measure\MeasureWindows.dll" "$TestRoot\measure-results" --handshake-security
   Check-Result
   dotnet "$TestRoot\measure\MeasureWindows.dll" "$TestRoot\measure-results" --message-tools
+  Check-Result
+  dotnet "$TestRoot\measure\MeasureWindows.dll" "$TestRoot\measure-results" --safety
   Check-Result
   dotnet run --project tests/WindowsCallUi/WindowsCallUi.csproj -c Release
   Check-Result

@@ -413,7 +413,7 @@ public sealed partial class PeerEngine : IDisposable
             try{CallConnectReceived?.Invoke(h[2],tls,a[2]);}catch{}
             return;
         }
-        if(!SimulateLegacyBuild&&a.Length==2&&a[0]=="LM4"&&a[1]=="CAPS"){await Write(tls,"LM4\tCAPS\t2");return;}
+        if(!SimulateLegacyBuild&&a.Length==2&&a[0]=="LM4"&&a[1]=="CAPS"){await Write(tls,"LM4\tCAPS\t3");return;}
         // A02b: an optional, bounded, verified query. An older peer closes the connection on a request
         // it does not recognize, which is exactly the safe behaviour -- nothing here is on the path of
         // an ordinary message, so a build without video support still talks to one that has it.
@@ -429,7 +429,8 @@ public sealed partial class PeerEngine : IDisposable
         if((a.Length==6||a.Length==7)&&a[0]=="LM4"&&a[1]=="GROUP"){AcceptGroup(a,h[2],fingerprint);await Write(tls,"LM4\tGROUPACK\t"+a[2]);Notify();return;}
         if(!SimulateLegacyBuild&&(a.Length==5||a.Length==6)&&a[0]=="LM4"&&a[1]=="MEMBERSUPDATE"){HandleMembersUpdate(a,h[2],fingerprint);await Write(tls,$"LM4\tMEMBERSUPDATEACK\t{a[2]}\t{a[3]}");Notify();return;}
         if(a.Length==4&&a[0]=="LM4"&&a[1]=="SEEN"&&Uuid(a[2])&&a[3]==h[2]){MarkSeen(a[2],h[2]);await Write(tls,"LM4\tSEENACK\t"+a[2]);Notify();return;}
-        if(a.Length==4&&a[0]=="LM4"&&a[1]=="SYNCREQ2"&&Uuid(a[2])){await HandleSync(tls,a[2],a[3],h[2]);Notify();return;}
+        if(a.Length==4&&a[0]=="LM4"&&a[1]=="SYNCREQ2"&&Uuid(a[2])){await HandleSync(tls,a[2],a[3].Length>0?a[3].Split(','):[],h[2]);Notify();return;}
+        if(!SimulateLegacyBuild&&a.Length==4&&a[0]=="LM4"&&a[1]=="SYNCREQ3"&&Uuid(a[2])){if(await ReadKnown(tls,a[3]) is {} pages){await HandleSync(tls,a[2],pages,h[2]);Notify();}return;}
         if(a.Length==5&&a[0]=="LM4"&&a[1]=="AVATAR"&&a[2]==h[2]){await HandleAvatar(tls,a[2],a[3],a[4]);Notify();return;}
         if(a.Length==3&&a[0]=="LM4"&&a[1]=="FORGET"&&a[2]==h[2]){Revoke(h[2]);try{Forgotten?.Invoke(h[2]);}catch{}await Write(tls,"LM4\tFORGETACK");Notify();return;}
         if(a.Length==4&&a[0]=="LM4"&&a[1]=="LEAVE"&&Uuid(a[2])&&a[3]==h[2]){HandleLeave(a[2],h[2]);await Write(tls,"LM4\tLEAVEACK\t"+a[2]);Notify();return;}
@@ -468,9 +469,30 @@ public sealed partial class PeerEngine : IDisposable
     static TimeSpan TransferTimeout(int size)=>TimeSpan.FromSeconds(Math.Max(60,30+size/1_000_000));
     static byte[] CanonicalBytes(string id,string group,string sender,long time,string text,string fileName,long fileSize,string fileHash)
         =>Encoding.UTF8.GetBytes($"{id}\t{group}\t{sender}\t{time}\t{Enc(text)}\t{Enc(fileName)}\t{fileSize}\t{fileHash}");
-    async Task HandleSync(SecureChannel tls,string group,string knownIdsCsv,string peerId)
+    // A member tells which messages of the last days it has. One frame holds about 440 ids, so more than a page
+    // goes as SYNCREQ3 with several KNOWN frames. A device without it (CAPS below 3) gets the newest page only and
+    // offers the older messages again each time; they are ignored here, but asked for at most once a minute.
+    const int SyncPage=400,SyncPages=100;const long OnePageSyncMs=60_000;
+    readonly HashSet<string> pagedSync=[];readonly Dictionary<(string Peer,string Group),long> nextOnePageSync=[];
+    async Task<string[]?> ReadKnown(SecureChannel tls,string count)
     {
-        var known=new HashSet<string>(knownIdsCsv.Length>0?knownIdsCsv.Split(','):Array.Empty<string>());
+        if(!int.TryParse(count,out var pages)||pages<1||pages>SyncPages)return null;
+        var known=new List<string>();
+        for(int i=0;i<pages;i++){var a=(await Read(tls)).Split('\t');if(a.Length!=3||a[0]!="LM4"||a[1]!="KNOWN")return null;known.AddRange(a[2].Split(','));}
+        return known.ToArray();
+    }
+    // Whether to ask this member now, and if so whether in pages.
+    async Task<(bool Ask,bool Paged)> SyncForm(Peer peer,string group,int known)
+    {
+        if(known<=SyncPage)return (true,false);
+        lock(gate){if(pagedSync.Contains(peer.Id))return (true,true);if(nextOnePageSync.GetValueOrDefault((peer.Id,group))>Environment.TickCount64)return (false,false);}
+        bool paged=await QueryCapability(peer)>=3;
+        lock(gate){if(paged)pagedSync.Add(peer.Id);else nextOnePageSync[(peer.Id,group)]=Environment.TickCount64+OnePageSyncMs;}
+        return (true,paged);
+    }
+    async Task HandleSync(SecureChannel tls,string group,string[] knownIds,string peerId)
+    {
+        var known=new HashSet<string>(knownIds);
         Message[] offer;
         lock(gate)offer=AllowedGroup(group,peerId)?messages.Where(m=>m.GroupId==group&&m.Signature.Length>0&&Now<=m.Time+GroupTtlMs&&!known.Contains(m.Id)).GroupBy(m=>m.Id).Select(g=>g.First()).ToArray():Array.Empty<Message>();
         foreach(var m in offer){bool mine=m.From==Id;if(mine&&!BeginSend(m.Id,peerId,true))continue;
@@ -556,10 +578,14 @@ public sealed partial class PeerEngine : IDisposable
         using(WriteState()){int i=messages.FindIndex(x=>x.Id==m.Id&&x.From==m.From&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
         if(probeFirst)foreach(var group in Groups.Where(g=>g.Members.Contains(Id)&&g.Members.Contains(peer.Id)))
         try{
+            string[] known;lock(gate)known=messages.Where(m=>m.GroupId==group.Id&&m.Signature.Length>0&&Now<=m.Time+GroupTtlMs).Select(m=>m.Id).Distinct().ToArray();
+            var (ask,paged)=await SyncForm(peer,group.Id,known.Length);if(!ask)continue;
             using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fp=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fp))return;
             await Write(tls,Hello());var hello=(await Read(tls)).Split('\t');if(!ValidHello(hello)||hello[2]!=peer.Id||await Read(tls)!="LM4\tREADY")return;
-            string[] known;lock(gate)known=messages.Where(m=>m.GroupId==group.Id&&m.Signature.Length>0&&Now<=m.Time+GroupTtlMs).Select(m=>m.Id).Distinct().ToArray();
-            await Write(tls,$"LM4\tSYNCREQ2\t{group.Id}\t{string.Join(",",known)}");
+            if(paged){
+                var pages=known.TakeLast(SyncPage*SyncPages).Chunk(SyncPage).ToArray();await Write(tls,$"LM4\tSYNCREQ3\t{group.Id}\t{pages.Length}");
+                foreach(var page in pages)await Write(tls,"LM4\tKNOWN\t"+string.Join(",",page));
+            }else await Write(tls,$"LM4\tSYNCREQ2\t{group.Id}\t{string.Join(",",known.TakeLast(SyncPage))}");
             while(true){
                 var reply=(await Read(tls)).Split('\t');
                 if(reply.Length==2&&reply[0]=="LM4"&&reply[1]=="SYNCDONE")break;
@@ -589,7 +615,7 @@ public sealed partial class PeerEngine : IDisposable
                 await Write(tls,$"LM4\tRELAYACK\t{id}");
                 if(incoming is not null){try{Received?.Invoke(incoming);}catch{}Notify();}
             }
-        }catch{return;}
+        }catch{lock(gate){pagedSync.Remove(peer.Id);nextOnePageSync.Remove((peer.Id,group.Id));}return;} // It may have gone back to an older version.
         await PushAvatarIfChanged(peer);
         // A deleted contact's forget notice, and a left group's notice to its owner — both queued
         // and retried here exactly like everything else, until acknowledged.

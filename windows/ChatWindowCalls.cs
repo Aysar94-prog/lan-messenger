@@ -9,6 +9,7 @@ sealed partial class ChatWindow
     CallController? callController;
     CallSettings? callSettings;
     CallView? callView;
+    string? callViewCallId;
     CallRingtone? ringtone;
     string? callDiagnosticPath;
     string? recipientGrantCallId;
@@ -199,7 +200,7 @@ sealed partial class ChatWindow
         });
     }
 
-    void AttachCallViewHandlers(CallView view, bool isIncoming)
+    void AttachCallViewHandlers(CallView view, string callId, bool isIncoming)
     {
         // Answering is genuinely asynchronous -- it opens media -- so the task is not awaited here. It used
         // to be `_ = callController.AcceptAsync();` and nothing else, which meant an exception was
@@ -279,7 +280,15 @@ sealed partial class ChatWindow
             if (current == null || (RecipientControlMask(current) & PeerEngine.TrustedRemoteSpeaker) == 0) return;
             callController!.SetRemoteSpeaker(current.CallId, on);
         };
-        view.FormClosed += (_, _) => { callController?.AttachVideoSinks(null, null); callView = null; };
+        // Closing the window ends the call: nothing else would show that the microphone is still on.
+        view.FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing && callController?.Snapshot()?.CallId == callId) EndCall(); };
+        view.FormClosed += (_, _) => { if (callView != view) return; callController?.AttachVideoSinks(null, null); callView = null; };
+    }
+
+    void EndCall()
+    {
+        // Each does nothing in a state it is not for, so the last one covers a call answered this moment.
+        callController?.Decline(); callController?.CancelOutgoing(); callController?.Hangup();
     }
 
     // Everything appended to call-diagnostics.log is tab-separated one value per field, so a cause
@@ -348,10 +357,14 @@ sealed partial class ChatWindow
         }
         catch { }
         var peerName = engine.Peers.FirstOrDefault(p => p.Id == snap.PeerId)?.Name ?? snap.PeerId;
-        if (callView == null && !snap.State.Terminal())
+        // A window belongs to one call: its buttons were made for that call's direction.
+        if (callView != null && callViewCallId != snap.CallId && !snap.State.Terminal()) callView.Close();
+        // A state reported just before the window was closed must not open it again.
+        if (callView == null && !snap.State.Terminal() && callController?.Snapshot()?.State.Terminal() == false)
         {
             callView = new CallView(peerName, isIncoming: snap.State == CallProtocol.State.IncomingRinging) { Icon = Icon };
-            AttachCallViewHandlers(callView, isIncoming: snap.State == CallProtocol.State.IncomingRinging);
+            callViewCallId = snap.CallId;
+            AttachCallViewHandlers(callView, snap.CallId, isIncoming: snap.State == CallProtocol.State.IncomingRinging);
             callController?.AttachVideoSinks(callView.LocalFrameSink, callView.RemoteFrameSink);
             callView.Show(this);
         }

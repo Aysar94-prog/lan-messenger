@@ -107,8 +107,7 @@ public sealed partial class PeerEngine
         var info=new FileInfo(path);long size=info.Length;
         if(size>MaxFastFileSize)throw new IOException("Fast transfer limit is 1 TiB.");
         caption=caption.Trim();if(caption.Length>2000)throw new IOException("Caption too long.");
-        string[] recipients;string group="";
-        lock(gate){if(groups.TryGetValue(conversation,out var g)){group=g.Id;recipients=g.Members.Where(x=>x!=Id).ToArray();}else if(peers.ContainsKey(conversation))recipients=[conversation];else throw new IOException("Choose a conversation.");}
+        var (recipients,group,before)=SendTarget(conversation);
         string id=Guid.NewGuid().ToString(),name=SafeFileName(displayName??info.Name);long at=Now;
         var placeholder=new Message(id,Id,recipients[0],caption,at,"Queued",group,name,size,"");
         var ownedPath=ownArchive?FolderSourcePath(placeholder):null;
@@ -129,7 +128,7 @@ public sealed partial class PeerEngine
         var rows=recipients.Select(to=>new Message(id,Id,to,caption,at,"Queued",group,name,size,hash,signature,group.Length>0)).ToArray();
         Directory.CreateDirectory(Path.GetDirectoryName(SourcePath(rows[0]))!);
         File.WriteAllBytes(SourcePath(rows[0]),protector.Protect(Encoding.UTF8.GetBytes(Path.GetFullPath(path))));
-        using(WriteState()){messages.AddRange(rows);try{Save();committed=true;}catch{messages.RemoveAll(m=>m.Id==id);File.Delete(SourcePath(rows[0]));throw;}}
+        using(WriteState())try{CheckNotCleared(conversation,before);messages.AddRange(rows);Save();committed=true;}catch{messages.RemoveAll(m=>m.Id==id);File.Delete(SourcePath(rows[0]));throw;}
         Notify();WakeDelivery();
         }catch{if(ownedPath!=null&&!committed)try{File.Delete(ownedPath);}catch{}throw;}
     }

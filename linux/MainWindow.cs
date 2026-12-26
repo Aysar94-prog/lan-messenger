@@ -29,7 +29,7 @@ public sealed class MainWindow : Window
     readonly Image localVideo=new(){Width=200,Height=150,Stretch=Stretch.Uniform};
     readonly Image remoteVideo=new(){Width=320,Height=240,Stretch=Stretch.Uniform};
     readonly DispatcherTimer clock=new(){Interval=TimeSpan.FromSeconds(1)};
-    string? selected; string rendered="",peopleSignature="";int limit=30,dirty=1;bool closing,refreshing;
+    string? selected; readonly Dictionary<string,string> unsent=[]; string rendered="",peopleSignature="";int limit=30,dirty=1;bool closing,refreshing;
     LinuxRecording? recording; string? recordingDraft; Process? playback;
     readonly List<Bitmap> thumbnails=[];
     TrayIcon? tray;
@@ -53,7 +53,7 @@ public sealed class MainWindow : Window
         scroll.Content=feed;chat.Children.Add(new Border{Background=Brushes.White,CornerRadius=new CornerRadius(12),Child=scroll});
         var body=new Grid{ColumnDefinitions=new ColumnDefinitions("280,*")};body.Children.Add(sidebar);Grid.SetColumn(chat,1);body.Children.Add(chat);
         var root=new DockPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);root.Children.Add(body);Content=root;
-        people.SelectionChanged+=(_,_)=>{if(refreshing)return;selected=(people.SelectedItem as Person)?.Id;limit=30;rendered="";Volatile.Write(ref dirty,1);Refresh();};
+        people.SelectionChanged+=(_,_)=>{if(refreshing)return;Select((people.SelectedItem as Person)?.Id);limit=30;rendered="";Volatile.Write(ref dirty,1);Refresh();};
         compose.AddHandler(InputElement.KeyDownEvent,async(_,e)=>{if(e.Key==Key.Enter&&!e.KeyModifiers.HasFlag(KeyModifiers.Shift)){e.Handled=true;await Safe(Send);}},Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Opened+=async(_,_)=>await Initialize();
         clock.Tick+=(_,_)=>{if(Interlocked.Exchange(ref dirty,0)!=0)Refresh();RenderCall();};
@@ -115,7 +115,16 @@ public sealed class MainWindow : Window
     void ClearFeed(){feed.Children.Clear();foreach(var bmp in thumbnails)bmp.Dispose();thumbnails.Clear();}
     void RequireConversation(){if(engine==null)throw new IOException("Profile is not ready.");if(selected==null)throw new IOException("Choose a conversation first.");}
     Task Run(Func<Task> work)=>Task.Run(work);
-    async Task Send(){RequireConversation();var text=compose.Text??"";if(string.IsNullOrWhiteSpace(text))return;var id=selected!;await Run(()=>{engine!.Queue(id,text);return Task.CompletedTask;});compose.Text="";Volatile.Write(ref dirty,1);Refresh();}
+    // Unsent words belong to the chat they were typed in. What was typed before choosing a chat goes to the first one.
+    void Select(string? id){
+        if(id==selected)return;
+        if(selected!=null)unsent[selected]=compose.Text??"";
+        var words=id!=null&&unsent.Remove(id,out var kept)?kept:"";if(selected!=null||words.Length>0)compose.Text=words;
+        selected=id;
+    }
+    // Sending can take a while: only the words that were sent go, in whichever chat they are by then.
+    void Sent(string id,string words){if(id==selected){if(compose.Text==words)compose.Text="";}else if(unsent.GetValueOrDefault(id)==words)unsent.Remove(id);}
+    async Task Send(){RequireConversation();var text=compose.Text??"";if(string.IsNullOrWhiteSpace(text))return;var id=selected!;await Run(()=>{engine!.Queue(id,text);return Task.CompletedTask;});Sent(id,text);Volatile.Write(ref dirty,1);Refresh();}
     async Task AddAddress(){if(engine==null)return;var host=await Ask("Add by IP","Enter the other device's IP address (optionally :port).");if(!string.IsNullOrWhiteSpace(host))await Run(()=>engine.AddAddress(host));}
     async Task Verify(){
         RequireConversation();var id=selected!;var peer=engine!.Peers.FirstOrDefault(p=>p.Id==id)??throw new IOException("Choose a contact rather than a group.");
@@ -133,7 +142,7 @@ public sealed class MainWindow : Window
         }
         if(action=="Remove photo")await Run(()=>{engine.SetAvatar(null);return Task.CompletedTask;});
         if(action=="Incoming calls on / off"&&callSettings!=null){callSettings.AllowIncomingCalls=!callSettings.AllowIncomingCalls;await Notice("Incoming calls",callSettings.AllowIncomingCalls?"Incoming calls enabled.":"Incoming calls disabled.");}
-        if(action=="Delete app data"&&await Confirm("Delete app data","Delete all conversations, attachments, groups and contacts on this device? Your identity, display name and profile photo are retained.","Delete local data"))await Run(()=>{engine.DeleteAllData();return Task.CompletedTask;});
+        if(action=="Delete app data"&&await Confirm("Delete app data","Delete all conversations, attachments, groups and contacts on this device? Your identity, display name and profile photo are retained.","Delete local data")){await Run(()=>{engine.DeleteAllData();return Task.CompletedTask;});Select(null);unsent.Clear();rendered="";Volatile.Write(ref dirty,1);}
     }
     async Task CallAccess(){
         RequireConversation();var id=selected!;if(!engine!.Peers.Any(p=>p.Id==id&&p.Trusted))throw new IOException("Choose a verified contact first.");
@@ -155,7 +164,7 @@ public sealed class MainWindow : Window
         else foreach(var id in ids)await Run(()=>action=="Re-invite member"?engine.ReinviteMember(g.Id,id):engine.AddMember(g.Id,id));
     }
     async Task Clear(){RequireConversation();var id=selected!;if(await Confirm("Clear chat","Delete this conversation's local messages and cached attachments?","Clear chat"))await Run(()=>{engine!.ClearConversation(id);return Task.CompletedTask;});}
-    async Task Delete(){RequireConversation();var id=selected!;var group=engine!.Groups.FirstOrDefault(g=>g.Id==id);if(group?.Owner==engine.Id&&group.Members.Length>1){await Members();return;}if(await Confirm(group!=null?"Leave group":"Delete contact",group!=null?"Leave this group and remove its local history?":"Delete local history, forget this device and revoke verification?","Continue")){await Run(()=>{engine.DeleteConversation(id);return Task.CompletedTask;});selected=null;rendered="";Volatile.Write(ref dirty,1);}}
+    async Task Delete(){RequireConversation();var id=selected!;var group=engine!.Groups.FirstOrDefault(g=>g.Id==id);if(group?.Owner==engine.Id&&group.Members.Length>1){await Members();return;}if(await Confirm(group!=null?"Leave group":"Delete contact",group!=null?"Leave this group and remove its local history?":"Delete local history, forget this device and revoke verification?","Continue")){await Run(()=>{engine.DeleteConversation(id);return Task.CompletedTask;});if(selected==id)Select(null);unsent.Remove(id);rendered="";Volatile.Write(ref dirty,1);}}
     async Task Attach(bool fast,bool folder){
         RequireConversation();var id=selected!;string? path;
         if(folder){var folders=await StorageProvider.OpenFolderPickerAsync(new(){Title="Choose folder to send",AllowMultiple=false});path=folders.FirstOrDefault()?.TryGetLocalPath();}
@@ -163,7 +172,7 @@ public sealed class MainWindow : Window
         if(path==null)return;
         if(!await Confirm("Send attachment",$"{Path.GetFileName(path)}\n\n{(folder?"The folder will be packed into a ZIP attachment.":fast?"Fast payload bytes travel unencrypted; authorization uses verified TLS. Keep the original file available.":"The file will be prepared as an encrypted attachment.")}\n\nSend to {engine!.DisplayName(id)}?","Send"))return;
         var caption=compose.Text??"";status.Text="Preparing attachment…";
-        await Run(async()=>{if(folder){using var archive=FolderArchive.Create(path,Path.Combine(directory,"folder-cache"),PeerEngine.MaxFileSize);await engine!.QueueFileFromPathAsync(id,caption,archive.Path,displayName:archive.Name);}else if(fast)await engine!.QueueFastFileAsync(id,caption,path);else await engine!.QueueFileFromPathAsync(id,caption,path);});compose.Text="";Volatile.Write(ref dirty,1);
+        await Run(async()=>{if(folder){using var archive=FolderArchive.Create(path,Path.Combine(directory,"folder-cache"),PeerEngine.MaxFileSize);await engine!.QueueFileFromPathAsync(id,caption,archive.Path,displayName:archive.Name);}else if(fast)await engine!.QueueFastFileAsync(id,caption,path);else await engine!.QueueFileFromPathAsync(id,caption,path);});Sent(id,caption);Volatile.Write(ref dirty,1);
     }
     async Task SaveAttachment(PeerEngine.Message m){
         if(engine==null)return;var file=await StorageProvider.SaveFilePickerAsync(new(){Title="Save attachment",SuggestedFileName=PeerEngine.SafeFileName(m.FileName)});var path=file?.TryGetLocalPath();if(path==null)return;
@@ -184,7 +193,7 @@ public sealed class MainWindow : Window
         if(calls?.HasActive()==true)throw new IOException("End the current call before recording a voice message.");
         var id=selected!;recordingDraft=engine!.CreateVoiceDraft(id,engine.Groups.Any(g=>g.Id==id));recording=new LinuxRecording(engine,recordingDraft);recording.Start();status.Text="Recording voice — press Record / Stop voice to save. Maximum 5 minutes.";
     }
-    async Task Drafts(){RequireConversation();var drafts=engine!.VoiceDraftsFor(selected!).Where(d=>d.State==VoiceDraftState.Finalized).ToArray();if(drafts.Length==0){await Notice("Voice drafts","No saved voice drafts in this conversation.");return;}var chosen=await Pick("Voice drafts",drafts.Select(d=>$"{DateTimeOffset.FromUnixTimeMilliseconds(d.CreatedAt).ToLocalTime():g} — {d.DurationMs/1000}s").ToArray());if(chosen==null)return;var draft=drafts[Array.IndexOf(drafts.Select(d=>$"{DateTimeOffset.FromUnixTimeMilliseconds(d.CreatedAt).ToLocalTime():g} — {d.DurationMs/1000}s").ToArray(),chosen)];var action=await Pick("Voice draft",["Play","Send","Delete"]);if(action=="Play")await Play(await Task.Run(()=>engine.ReadVoiceDraftWav(draft.Id)));if(action=="Send")await Run(()=>engine.SendVoiceDraft(draft.Id,compose.Text??""));if(action=="Delete"&&await Confirm("Delete draft","Permanently delete this voice draft?","Delete"))await Run(()=>{engine.DeleteVoiceDraft(draft.Id);return Task.CompletedTask;});}
+    async Task Drafts(){RequireConversation();var drafts=engine!.VoiceDraftsFor(selected!).Where(d=>d.State==VoiceDraftState.Finalized).ToArray();if(drafts.Length==0){await Notice("Voice drafts","No saved voice drafts in this conversation.");return;}var chosen=await Pick("Voice drafts",drafts.Select(d=>$"{DateTimeOffset.FromUnixTimeMilliseconds(d.CreatedAt).ToLocalTime():g} — {d.DurationMs/1000}s").ToArray());if(chosen==null)return;var draft=drafts[Array.IndexOf(drafts.Select(d=>$"{DateTimeOffset.FromUnixTimeMilliseconds(d.CreatedAt).ToLocalTime():g} — {d.DurationMs/1000}s").ToArray(),chosen)];var action=await Pick("Voice draft",["Play","Send","Delete"]);if(action=="Play")await Play(await Task.Run(()=>engine.ReadVoiceDraftWav(draft.Id)));if(action=="Send"){var words=compose.Text??"";await Run(()=>engine.SendVoiceDraft(draft.Id,words));Sent(draft.ConversationId,words);}if(action=="Delete"&&await Confirm("Delete draft","Permanently delete this voice draft?","Delete"))await Run(()=>{engine.DeleteVoiceDraft(draft.Id);return Task.CompletedTask;});}
     async Task StartCall(bool video){RequireConversation();if(recording!=null)throw new IOException("Stop recording before calling.");var id=selected!;if(!engine!.Peers.Any(p=>p.Id==id&&p.Trusted))throw new IOException("Choose a verified contact first.");await Run(()=>{calls!.StartCall(id,new Transport(engine,calls,id),video,true);return Task.CompletedTask;});}
     void RenderCall(){var snap=calls?.Snapshot();callPanel.IsVisible=snap!=null&&!snap.State.Terminal();if(!callPanel.IsVisible)return;var s=snap!;callStatus.Text=$"{engine!.DisplayName(s.PeerId)} • {s.State} • {s.ElapsedMs(PeerEngine.Now)/1000}s{(s.Muted?" • Muted":"")}\n{s.Video?.Phase} {s.Video?.FailureReason}";videosVisible(s.Video!=null);if(s.State==CallProtocol.State.IncomingRinging){Show();Activate();}void videosVisible(bool value){remoteVideo.IsVisible=value;localVideo.IsVisible=value;}}
     sealed class Transport(PeerEngine e,CallController c,string peer):CallController.ITransportFactory {public CallController.ITransport Open(string id)=>CallChannel.OpenOutgoing(e.OpenCallConnectionAsync(peer,id).GetAwaiter().GetResult(),peer,id,c);}

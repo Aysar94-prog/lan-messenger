@@ -85,15 +85,15 @@ final class TransferManager {
   static void queueFastFile(PeerEngine e,String conversation,String caption,String reference,long size,String name)throws IOException{
     if(size<0||size>PeerEngine.MAX_FAST_FILE_SIZE)throw new IOException("Fast transfer limit is 1 TiB.");
     caption=caption.trim();if(caption.length()>2000)throw new IOException("Caption too long.");
-    java.util.ArrayList<String> recipients=new java.util.ArrayList<>();String group="";
-    synchronized(e){PeerEngine.Group g=e.groups.get(conversation);if(g!=null){group=g.id;for(String member:g.members)if(!member.equals(e.id))recipients.add(member);}else if(e.peers.containsKey(conversation))recipients.add(conversation);else throw new IOException("Choose a conversation");}
+    java.util.ArrayList<String> recipients;String group;int before;
+    synchronized(e){recipients=e.sendTo(conversation);group=e.groups.containsKey(conversation)?conversation:"";before=e.clears(conversation);}
     String hash;try(InputStream in=e.sourceOpener.open(reference)){if(in==null)throw new IOException("Source unavailable");try{MessageDigest digest=MessageDigest.getInstance("SHA-256");byte[] buffer=new byte[262144];long total=0;int n;while((n=in.read(buffer))!=-1){total+=n;if(total>size)throw new IOException("Source changed");digest.update(buffer,0,n);}if(total!=size)throw new IOException("Source changed");hash=PeerEngine.hex(digest.digest());}catch(java.security.GeneralSecurityException error){throw new IOException(error);}}
     String mid=java.util.UUID.randomUUID().toString();long at=System.currentTimeMillis();name=PeerEngine.safeFileName(name);String signature="";
     try{if(!group.isEmpty())signature=java.util.Base64.getEncoder().encodeToString(e.identity.sign(PeerEngine.canonicalBytes(mid,group,e.id,at,caption,name,size,hash)));}catch(Exception ex){throw new IOException(ex);}
     java.util.ArrayList<PeerEngine.Message> batch=new java.util.ArrayList<>();for(String to:recipients)batch.add(new PeerEngine.Message(mid,e.id,to,caption,at,"Queued",group,name,size,hash,signature,!group.isEmpty()));
     File path=sourcePath(e,batch.get(0));path.getParentFile().mkdirs();
     try(FileOutputStream out=new FileOutputStream(path)){out.write(e.protector.protect(reference.getBytes(StandardCharsets.UTF_8)));}catch(Exception ex){throw new IOException(ex);}
-    synchronized(e){e.messages.addAll(batch);try{e.save();}catch(IOException ex){e.messages.removeAll(batch);path.delete();throw ex;}}
+    synchronized(e){try{e.checkNotCleared(conversation,before);e.messages.addAll(batch);e.save();}catch(IOException ex){e.messages.removeAll(batch);path.delete();throw ex;}}
     e.notifyChanged();e.queueEpoch.incrementAndGet();e.flush();
   }
   static InputStream openContent(PeerEngine e,PeerEngine.Message m)throws IOException{

@@ -84,5 +84,6 @@ class Check
             finally { Application.ExitThread(); }
         };
         form.Show(); Application.Idle += run; Application.Run();
+        if (!CloseWindowCheck.Run()) Environment.ExitCode = 1;
     }
 }

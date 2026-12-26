@@ -1,3 +1,9 @@
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+Here: nothing is sent after its chat was cleared; Resume leaves a replaced file alone; a group without other members
+refuses messages; group catch-up works with a long history (SYNCREQ3). The engine was checked on the JVM and the
+sources compile; no APK was built, no emulator or phone was used. The released 3.3.2 does not have this.
+Checks, evidence and what was not run: first entry of PROJECT_STATUS.md. Findings: REVIEW-3.3.3-FINDINGS.md.
+
 2026-12-26 +02:00 Claude — WHOLE APP REVIEWED WITH ASTRA. No change to this platform's code. 42 open findings over all
 platforms, 7 High, in REVIEW-3.3.3-FINDINGS.md; nothing fixed, the user chooses. No security review was completed.
 

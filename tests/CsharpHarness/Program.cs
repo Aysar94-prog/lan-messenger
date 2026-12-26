@@ -39,6 +39,14 @@ string? line;while((line=Console.ReadLine())!=null){var a=line.Split('\t');try{
  if(a[0]=="REVOKE")engine.Revoke(a[1]);
  if(a[0]=="NOTIFYCOUNT")Console.WriteLine("COUNT\t"+notifications);
  if(a[0]=="GROUP")Console.WriteLine("GROUP\t"+engine.CreateGroup(Encoding.UTF8.GetString(Convert.FromBase64String(a[1])),a[2].Split(',')));
+ // A long recent history without sending it: the same ids on every device. The signature is well formed but not valid.
+ if(a[0]=="SEEDGROUP"){
+  var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+  lock(typeof(PeerEngine).GetField("gate",flags)!.GetValue(engine)!){
+   var store=(List<PeerEngine.Message>)typeof(PeerEngine).GetField("messages",flags)!.GetValue(engine)!;
+   for(int i=0;i<int.Parse(a[2]);i++)store.Add(new($"00000000-0000-4000-8000-{i:000000000000}",a[3],engine.Id,"earlier "+i,PeerEngine.Now,"Seen",a[1],"",0,"","AAAA",true));
+  }
+ }
  if(a[0]=="CLEAR")engine.ClearConversation(a[1]);
  if(a[0]=="DELETECONV")engine.DeleteConversation(a[1]);
  if(a[0]=="DELETEALL")engine.DeleteAllData();

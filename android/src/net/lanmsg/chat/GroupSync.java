@@ -197,8 +197,38 @@ final class GroupSync {
     }
     if(converged)e.deleteConversation(groupId);
   }
-  static void handleSync(PeerEngine e,SSLSocket s,String group,String knownIdsCsv,String peerId){
-    HashSet<String> known=new HashSet<>();if(!knownIdsCsv.isEmpty())known.addAll(Arrays.asList(knownIdsCsv.split(",",-1)));
+  // A member tells which messages of the last days it has. One frame holds about 440 ids, so more than a page
+  // goes as SYNCREQ3 with several KNOWN frames. A device without it (CAPS below 3) gets the newest page only and
+  // offers the older messages again each time; they are ignored here, but asked for at most once a minute.
+  static final int SYNC_PAGE=400,SYNC_PAGES=100,NOT_NOW=0,ONE_PAGE=1,PAGED=2;
+  static final long ONE_PAGE_SYNC_MS=60_000;
+  static List<String> knownIds(PeerEngine e,String group){
+    LinkedHashSet<String> known=new LinkedHashSet<>();
+    synchronized(e){for(PeerEngine.Message m:e.messages)if(m.groupId.equals(group)&&!m.signature.isEmpty()&&System.currentTimeMillis()<=m.time+PeerEngine.GROUP_TTL_MS)known.add(m.id);}
+    return new ArrayList<>(known);
+  }
+  static int syncForm(PeerEngine e,PeerEngine.Peer peer,String group,int known){
+    if(known<=SYNC_PAGE)return ONE_PAGE;
+    if(e.pagedSync.contains(peer.id))return PAGED;
+    String key=peer.id+"/"+group;Long next=e.nextOnePageSync.get(key);if(next!=null&&next>System.nanoTime()/1_000_000)return NOT_NOW;
+    if(queryCapability(e,peer)>=3){e.pagedSync.add(peer.id);return PAGED;}
+    e.nextOnePageSync.put(key,System.nanoTime()/1_000_000+ONE_PAGE_SYNC_MS);return ONE_PAGE;
+  }
+  static void writeKnown(Socket s,String group,List<String> known,int form)throws IOException {
+    known=known.subList(Math.max(0,known.size()-(form==PAGED?SYNC_PAGE*SYNC_PAGES:SYNC_PAGE)),known.size());
+    if(form!=PAGED){PeerEngine.write(s,"LM4\tSYNCREQ2\t"+group+"\t"+String.join(",",known));return;}
+    PeerEngine.write(s,"LM4\tSYNCREQ3\t"+group+"\t"+(known.size()+SYNC_PAGE-1)/SYNC_PAGE);
+    for(int at=0;at<known.size();at+=SYNC_PAGE)PeerEngine.write(s,"LM4\tKNOWN\t"+String.join(",",known.subList(at,Math.min(known.size(),at+SYNC_PAGE))));
+  }
+  static List<String> readKnown(Socket s,String count)throws IOException {
+    int pages;try{pages=Integer.parseInt(count);}catch(NumberFormatException invalid){return null;}
+    if(pages<1||pages>SYNC_PAGES)return null;
+    ArrayList<String> known=new ArrayList<>();
+    for(int i=0;i<pages;i++){String[] page=PeerEngine.read(s).split("\t",-1);if(page.length!=3||!page[0].equals("LM4")||!page[1].equals("KNOWN"))return null;known.addAll(Arrays.asList(page[2].split(",",-1)));}
+    return known;
+  }
+  static void handleSync(PeerEngine e,SSLSocket s,String group,List<String> knownIds,String peerId){
+    HashSet<String> known=new HashSet<>(knownIds);
     ArrayList<PeerEngine.Message> offer=new ArrayList<>();
     synchronized(e){
       if(allowedGroup(e,group,peerId)){LinkedHashSet<String> seen=new LinkedHashSet<>();for(PeerEngine.Message m:e.messages)if(m.groupId.equals(group)&&!m.signature.isEmpty()&&System.currentTimeMillis()<=m.time+PeerEngine.GROUP_TTL_MS&&!known.contains(m.id)&&seen.add(m.id))offer.add(m);}

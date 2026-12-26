@@ -85,6 +85,8 @@ public class PeerHarness {
      }
    }
    if(a[0].equals("GROUP"))System.out.println("GROUP\t"+e.createGroup(PeerEngine.dec(a[1]),Arrays.asList(a[2].split(","))));
+   // As in the C# harness: a long recent history without sending it.
+   if(a[0].equals("SEEDGROUP"))synchronized(e){for(int i=0;i<Integer.parseInt(a[2]);i++)e.messages.add(new PeerEngine.Message(String.format(Locale.ROOT,"00000000-0000-4000-8000-%012d",i),a[3],e.id,"earlier "+i,System.currentTimeMillis(),"Seen",a[1],"",0,"","AAAA",true));}
    if(a[0].equals("CLEAR"))e.clearConversation(a[1]);
    if(a[0].equals("DELETECONV"))e.deleteConversation(a[1]);
    if(a[0].equals("DELETEALL"))e.deleteAllData();

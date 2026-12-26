@@ -619,11 +619,12 @@ public final class PeerEngine implements Closeable {
       if(response!=null)write(s,response);return;
     }
     if(m.length==5&&m[0].equals("LM4")&&m[1].equals("FETCHSTREAM")){ResumableTransfer.serve(this,s,m,h[2],fingerprint);return;}
-    if(!simulateLegacyBuild&&m.length==2&&m[0].equals("LM4")&&m[1].equals("CAPS")){write(s,"LM4\tCAPS\t2");return;}
+    if(!simulateLegacyBuild&&m.length==2&&m[0].equals("LM4")&&m[1].equals("CAPS")){write(s,"LM4\tCAPS\t3");return;}
     if((m.length==6||m.length==7)&&m[0].equals("LM4")&&m[1].equals("GROUP")){GroupSync.acceptGroup(this,m,h[2],fingerprint);write(s,"LM4\tGROUPACK\t"+m[2]);notifyChanged();return;}
     if(!simulateLegacyBuild&&(m.length==5||m.length==6)&&m[0].equals("LM4")&&m[1].equals("MEMBERSUPDATE")){GroupSync.handleMembersUpdate(this,m,h[2],fingerprint);write(s,"LM4\tMEMBERSUPDATEACK\t"+m[2]+"\t"+m[3]);notifyChanged();return;}
     if(m.length==4&&m[0].equals("LM4")&&m[1].equals("SEEN")&&uuid(m[2])&&m[3].equals(h[2])){markSeen(m[2],h[2]);write(s,"LM4\tSEENACK\t"+m[2]);notifyChanged();return;}
-    if(m.length==4&&m[0].equals("LM4")&&m[1].equals("SYNCREQ2")&&uuid(m[2])){GroupSync.handleSync(this,s,m[2],m[3],h[2]);notifyChanged();return;}
+    if(m.length==4&&m[0].equals("LM4")&&m[1].equals("SYNCREQ2")&&uuid(m[2])){GroupSync.handleSync(this,s,m[2],m[3].isEmpty()?Collections.<String>emptyList():Arrays.asList(m[3].split(",",-1)),h[2]);notifyChanged();return;}
+    if(!simulateLegacyBuild&&m.length==4&&m[0].equals("LM4")&&m[1].equals("SYNCREQ3")&&uuid(m[2])){List<String> known=GroupSync.readKnown(s,m[3]);if(known!=null){GroupSync.handleSync(this,s,m[2],known,h[2]);notifyChanged();}return;}
     if(m.length==5&&m[0].equals("LM4")&&m[1].equals("AVATAR")&&m[2].equals(h[2])){AvatarSync.handleAvatar(this,s,m[2],m[3],m[4]);notifyChanged();return;}
     if(m.length==3&&m[0].equals("LM4")&&m[1].equals("FORGET")&&m[2].equals(h[2])){revoke(h[2]);try{forgottenCallback.accept(h[2]);}catch(Exception ignored){}write(s,"LM4\tFORGETACK");notifyChanged();return;}
     if(m.length==4&&m[0].equals("LM4")&&m[1].equals("LEAVE")&&uuid(m[2])&&m[3].equals(h[2])){GroupSync.handleLeave(this,m[2],h[2]);write(s,"LM4\tLEAVEACK\t"+m[2]);notifyChanged();return;}
@@ -775,10 +776,11 @@ public final class PeerEngine implements Closeable {
       if(!read(s).equals("LM4\tSEENACK\t"+m.id)||!trusted(p.id,fingerprint))return;
       synchronized(this){if(!messages.contains(m))continue;m.status="Seen";try{save();}catch(IOException e){m.status="Read";throw e;}}notifyChanged();
     }catch(Exception e){return;}
-    for(Group g:GroupSync.groups(this))if(Arrays.asList(g.members).contains(id)&&Arrays.asList(g.members).contains(p.id))try(Socket s=connect(p.host,p.port)){
+    for(Group g:GroupSync.groups(this))if(Arrays.asList(g.members).contains(id)&&Arrays.asList(g.members).contains(p.id)){
+      List<String> known=GroupSync.knownIds(this,g.id);int form=GroupSync.syncForm(this,p,g.id,known.size());if(form==GroupSync.NOT_NOW)continue;
+      try(Socket s=connect(p.host,p.port)){
       String fp=SecureIdentity.remote((SSLSocket)s);if(!trusted(p.id,fp))return;write(s,hello());String[] hello=read(s).split("\t",-1);if(!validHello(hello)||!hello[2].equals(p.id)||!read(s).equals("LM4\tREADY"))return;
-      ArrayList<String> known=new ArrayList<>();LinkedHashSet<String> seen=new LinkedHashSet<>();synchronized(this){for(Message m:messages)if(m.groupId.equals(g.id)&&!m.signature.isEmpty()&&System.currentTimeMillis()<=m.time+GROUP_TTL_MS&&seen.add(m.id))known.add(m.id);}
-      write(s,"LM4\tSYNCREQ2\t"+g.id+"\t"+String.join(",",known));
+      GroupSync.writeKnown(s,g.id,known,form);
       while(true){
         String[] reply=read(s).split("\t",-1);
         if(reply.length==2&&reply[0].equals("LM4")&&reply[1].equals("SYNCDONE"))break;
@@ -809,7 +811,8 @@ public final class PeerEngine implements Closeable {
         write(s,"LM4\tRELAYACK\t"+rid);
         if(incoming!=null){try{received.accept(incoming);}catch(Exception ignored){}notifyChanged();}
       }
-    }catch(Exception e){return;}
+      }catch(Exception e){pagedSync.remove(p.id);nextOnePageSync.remove(p.id+"/"+g.id);return;} // It may have gone back to an older version.
+    }
     AvatarSync.pushAvatarIfChanged(this,p);
     // A deleted contact's forget notice, and a left group's notice to its owner — both queued and
     // retried here exactly like everything else, until acknowledged.
@@ -987,6 +990,8 @@ public final class PeerEngine implements Closeable {
   // Test-only: makes this engine behave as if it predates group-membership changes entirely —
   // refuses CAPS and MEMBERSUPDATE while HELLO and ordinary messaging behave normally.
   public volatile boolean simulateLegacyBuild=false;
+  final Set<String> pagedSync=ConcurrentHashMap.newKeySet();
+  final ConcurrentHashMap<String,Long> nextOnePageSync=new ConcurrentHashMap<>();
   // Fired when a contact remotely revokes our verification of them, because we previously
   // deleted them and they've told us so (the FORGET notice). Carries their peer id.
   public volatile java.util.function.Consumer<String> forgottenCallback=id->{};
@@ -1032,16 +1037,26 @@ public final class PeerEngine implements Closeable {
   // explicitId lets a caller (Voice Messages' SendVoiceDraft, A05) allocate the message id itself
   // before importing content, so a marker filename embedding that same id can be computed first.
   // null preserves every existing caller's random-UUID behavior unchanged.
+  // How often each conversation was cleared or deleted. A file can take minutes to prepare; one that was
+  // being prepared at that moment belongs to what was cleared and must not be sent afterwards.
+  final HashMap<String,Integer> clears=new HashMap<>();
+  int clears(String conversation){Integer count=clears.get(conversation);return count==null?0:count;}
+  void countClear(String conversation){clears.put(conversation,clears(conversation)+1);}
+  void checkNotCleared(String conversation,int before)throws IOException {if(clears(conversation)!=before)throw new IOException("This chat was cleared while the message was being prepared, so it was not sent.");}
+  /** Who a new message goes to. After everybody else has left a group there is nobody, and a message
+   *  without a recipient would be stored nowhere. */
+  synchronized ArrayList<String> sendTo(String conversation)throws IOException {
+    ArrayList<String> to=new ArrayList<>();Group group=groups.get(conversation);
+    if(group==null){if(!peers.containsKey(conversation))throw new IOException("Choose a conversation first.");to.add(conversation);return to;}
+    for(String member:group.members)if(!member.equals(id))to.add(member);
+    if(to.isEmpty())throw new IOException("Nobody else is in this group now, so this was not sent.");
+    return to;
+  }
   void queueContentStream(String conversation,String text,String fileName,InputStream data,long declaredSize,BiConsumer<Long,Long> onProgress,boolean dispatch,String explicitId)throws IOException {
     text=text.trim();if(text.length()>2000||(data==null&&text.isEmpty()))throw new IOException("Messages must contain 1–2000 characters.");
     if(data!=null&&declaredSize>MAX_FILE_SIZE)throw new IOException("Files must be "+(MAX_FILE_SIZE/1024/1024)+" MB or smaller.");
-    ArrayList<String> recipients=new ArrayList<>();String groupId="";
-    synchronized(this){
-      Group group=groups.get(conversation);
-      if(group!=null){groupId=group.id;for(String member:group.members)if(!member.equals(id))recipients.add(member);}
-      else if(peers.containsKey(conversation))recipients.add(conversation);
-      else throw new IOException("Choose a conversation first.");
-    }
+    ArrayList<String> recipients;String groupId;int before;
+    synchronized(this){recipients=sendTo(conversation);groupId=groups.containsKey(conversation)?conversation:"";before=clears(conversation);}
     String messageId=explicitId!=null?explicitId:UUID.randomUUID().toString();long at=System.currentTimeMillis();String hash="";
     if(data!=null){
       Message placeholder=new Message(messageId,id,recipients.get(0),text,at,"Queued",groupId,fileName,(int)declaredSize,"");
@@ -1050,11 +1065,12 @@ public final class PeerEngine implements Closeable {
     String signature="";if(!groupId.isEmpty())try{signature=Base64.getEncoder().encodeToString(identity.sign(canonicalBytes(messageId,groupId,id,at,text,fileName,(int)declaredSize,hash)));}catch(Exception e){throw new IOException(e);}
     ArrayList<Message> batch=new ArrayList<>();for(String to:recipients)batch.add(new Message(messageId,id,to,text,at,"Queued",groupId,fileName,(int)declaredSize,hash,signature,!groupId.isEmpty()));
     synchronized(this){
-      messages.addAll(batch);try{save();}catch(IOException e){messages.removeAll(batch);if(fileName!=null&&!fileName.isEmpty())try{AttachmentStore.attachmentPath(this,batch.get(0)).delete();}catch(IOException ignored){}throw e;}
+      try{checkNotCleared(conversation,before);messages.addAll(batch);save();}catch(IOException e){messages.removeAll(batch);if(fileName!=null&&!fileName.isEmpty())try{AttachmentStore.attachmentPath(this,batch.get(0)).delete();}catch(IOException ignored){}throw e;}
     }
     notifyChanged();queueEpoch.incrementAndGet();if(dispatch)flush();
   }
   public synchronized void clearConversation(String conversation)throws IOException {
+    countClear(conversation);
     ArrayList<Message> removed=new ArrayList<>(),old=new ArrayList<>(messages);HashSet<String> oldHidden=new HashSet<>(hidden);
     for(Message m:messages)if(!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation)){removed.add(m);hidden.add(m.from+"/"+m.id);}
     messages.removeAll(removed);try{save();}catch(IOException e){messages.clear();messages.addAll(old);hidden.clear();hidden.addAll(oldHidden);throw e;}save();
@@ -1076,6 +1092,7 @@ public final class PeerEngine implements Closeable {
   // list entirely. A forgotten peer that reappears on the LAN shows up as a brand-new, unverified
   // device — chatting again requires comparing safety codes from scratch.
   public synchronized void deleteConversation(String conversation)throws IOException {
+    countClear(conversation);
     ArrayList<Message> removed=new ArrayList<>(),old=new ArrayList<>(messages);HashSet<String> oldHidden=new HashSet<>(hidden);
     Peer oldPeer=peers.get(conversation);Group oldGroup=groups.get(conversation);
     TrustedCallGrant oldGrant=trustedCallGrants.get(conversation);
@@ -1100,6 +1117,7 @@ public final class PeerEngine implements Closeable {
   // Wipes every conversation, contact and group — everything except this device's own identity,
   // display name and profile picture. Every forgotten contact still gets a queued forget notice.
   public synchronized void deleteAllData()throws IOException {
+    for(String peer:peers.keySet())countClear(peer);for(String group:groups.keySet())countClear(group);
     ArrayList<Message> old=new ArrayList<>(messages);HashSet<String> oldHidden=new HashSet<>(hidden);
     LinkedHashMap<String,Peer> oldPeers=new LinkedHashMap<>(peers);LinkedHashMap<String,Group> oldGroups=new LinkedHashMap<>(groups);
     HashSet<String> oldForgotten=new HashSet<>(forgotten);HashMap<String,String> oldPendingLeaves=new HashMap<>(pendingLeaves);

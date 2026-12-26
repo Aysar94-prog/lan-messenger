@@ -1,3 +1,22 @@
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+Implemented (REVIEW-3.3.3-FINDINGS.md, first table): closing the Windows call window ends the call (U1); nothing is
+sent after its chat was cleared (U2); a paused download never writes over a replaced file, Android too (E2); sending
+to a group without other members is refused (E4); group catch-up with a long history (E6/L3); Linux sends voice
+drafts (L4) and keeps unsent words per chat (L10). LM4 grew SYNCREQ3 and CAPS 3; older versions still work with it.
+LMSTORE4, verification rules and keys unchanged. A paused download's private record has a new form (LMDST2); going
+back to 3.3.3 with one paused means choosing its place again.
+Verified: each new check failed on the code of 3.3.3 and passes now: SafetyCheck 30 (C#) and 30 (Java), call window 12,
+group_catch_up with 3.3.3 (Windows) and 3.3.2 (Android) engines as relays, Linux window 30 (five runs).
+On the final code: 21 two-engine suites; message tools 123 and 119; handshake 11; summaries; storage; call video 359;
+folder sending 39; Windows UI full test, gallery 127; Linux build 0/0 and its self-test, 29 checks, up to the sound step.
+Skipped: one Windows UI step, because the user's own app held port 43872.
+Not run: a real call, a physical phone or emulator, an APK build (the Android sources were only compiled), Linux itself.
+Nothing was built for release: Windows 3.3.3, Android 3.3.2 and Linux 3.3.3 in ../outputs/new have the old faults.
+Open: 25 Medium and 10 Low findings, left by the user's choice.
+Evidence: ../outputs/.build/high-seven (old = checks on the old code, final = final code).
+Commands: as for 3.3.3 below, with the C# engine of suites-3.3.3 as LANMSG_OLD_CSHARP, and in addition
+MeasureWindows.dll <folder> --safety; java net.lanmsg.chat.SafetyCheck <folder>; WindowsCallUi.dll; LinuxWindow.dll <new folder>.
+Next, on the user's word: a release of all three platforms, the push, or the Medium findings.
 2026-12-26 +02:00 Claude — LINUX 3.3.3 BUILT WITH THE CURRENT ENGINE; WHOLE APP REVIEWED WITH ASTRA.
 Implemented: Linux version 3.3.3 with the shared engine of Windows 3.3.3; About shows the project file's version.
 The packages are now written by linux/package.py, on Windows or Linux; package.sh calls it. New: tests/LinuxWindow.

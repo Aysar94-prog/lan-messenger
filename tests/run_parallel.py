@@ -9,7 +9,7 @@ import concurrent.futures as pool, os, pathlib, re, shutil, subprocess, sys, tim
 
 SUITES = """voice_drafts voice_scheduler voice_drafts_android voice_scheduler_android voice_interop integration
 features images upload_policy direct_downloads transfers android_ordinary_transfer android_resume
-mixed_transfer_sources delete_conversation group_membership group_migration_broadcast ownership_transfer
+mixed_transfer_sources delete_conversation group_membership group_catch_up group_migration_broadcast ownership_transfer
 offline_lifecycle version_interop""".split()
 OLD = ("LANMSG_OLD_CSHARP", "LANMSG_OLD_JAVA")  # Engines built from the previous release.
 WORKERS, LIMIT = int(os.environ.get("LANMSG_TEST_WORKERS", "3")), 900

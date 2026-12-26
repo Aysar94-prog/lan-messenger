@@ -176,6 +176,22 @@ public sealed partial class PeerEngine
         }
         Notify();WakeDelivery();
     }
+    // How often each conversation was cleared or deleted. A file can take minutes to prepare; one that was
+    // being prepared at that moment belongs to what was cleared and must not be sent afterwards.
+    readonly Dictionary<string,int> clears=[];
+    void CountClear(string conversation)=>clears[conversation]=clears.GetValueOrDefault(conversation)+1;
+    void CheckNotCleared(string conversation,int before){if(clears.GetValueOrDefault(conversation)!=before)throw new IOException("This chat was cleared while the message was being prepared, so it was not sent.");}
+    // Who a new message goes to. After everybody else has left a group there is nobody, and a message
+    // without a recipient would be stored nowhere.
+    (string[] To,string Group,int Clears) SendTarget(string conversation)
+    {
+        lock(gate){
+            int before=clears.GetValueOrDefault(conversation);
+            if(!groups.TryGetValue(conversation,out var group))return peers.ContainsKey(conversation)?([conversation],"",before):throw new IOException("Choose a conversation first.");
+            var to=group.Members.Where(x=>x!=Id).ToArray();
+            return to.Length>0?(to,group.Id,before):throw new IOException("Nobody else is in this group now, so this was not sent.");
+        }
+    }
     public void QueueFile(string conversation,string name,byte[] data)=>QueueFile(conversation,"",name,data);
     public void QueueFile(string conversation,string caption,string name,byte[] data)
         =>Task.Run(()=>QueueContentAsync(conversation,caption,SafeFileName(name),new MemoryStream(data),data.Length,null)).GetAwaiter().GetResult();
@@ -199,12 +215,8 @@ public sealed partial class PeerEngine
     {
         text=text.Trim();if(text.Length>2000||(data==null&&text.Length==0)){data?.Dispose();throw new IOException("Messages must contain 1–2000 characters.");}
         if(data!=null&&declaredSize>MaxFileSize){data.Dispose();throw new IOException($"Files must be {MaxFileSize/1024/1024} MB or smaller.");}
-        string[] recipients;string groupId="";
-        lock(gate){
-            if(groups.TryGetValue(conversation,out var group)){recipients=group.Members.Where(x=>x!=Id).ToArray();groupId=group.Id;}
-            else if(peers.ContainsKey(conversation))recipients=[conversation];
-            else{data?.Dispose();throw new IOException("Choose a conversation first.");}
-        }
+        string[] recipients;string groupId;int before;
+        try{(recipients,groupId,before)=SendTarget(conversation);}catch{data?.Dispose();throw;}
         var id=explicitId??Guid.NewGuid().ToString();var at=Now;var hash="";
         if(data!=null)using(data){
             var placeholder=new Message(id,Id,recipients[0],text,at,"Queued",groupId,fileName,declaredSize,"");
@@ -213,12 +225,12 @@ public sealed partial class PeerEngine
         }
         var signature=groupId.Length>0?Convert.ToBase64String(identity.Sign(CanonicalBytes(id,groupId,Id,at,text,fileName,declaredSize,hash))):"";
         var batch=recipients.Select(to=>new Message(id,Id,to,text,at,"Queued",groupId,fileName,declaredSize,hash,signature,groupId.Length>0)).ToArray();
-        using(WriteState()){messages.AddRange(batch);try{Save();}catch{messages.RemoveAll(m=>m.Id==id&&m.From==Id);if(fileName.Length>0)try{File.Delete(AttachmentPath(batch[0]));}catch{}throw;}}
+        using(WriteState())try{CheckNotCleared(conversation,before);messages.AddRange(batch);Save();}catch{messages.RemoveAll(m=>m.Id==id&&m.From==Id);if(fileName.Length>0)try{File.Delete(AttachmentPath(batch[0]));}catch{}throw;}
         Notify();WakeDelivery();
     }
     public void ClearConversation(string conversation)
     {
-        using(WriteState()){var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
+        using(WriteState()){CountClear(conversation);var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
         var old=messages.ToArray();var oldHidden=hidden.ToArray();foreach(var m in removed)hidden.Add(m.From+"/"+m.Id);messages.RemoveAll(m=>removed.Contains(m));
         try{Save();}catch{messages.Clear();messages.AddRange(old);hidden.Clear();hidden.UnionWith(oldHidden);throw;}
         Save(); // Replace the backup too; cleared content must not return on recovery.
@@ -232,6 +244,7 @@ public sealed partial class PeerEngine
     public void DeleteConversation(string conversation)
     {
         using(WriteState()){
+            CountClear(conversation);
             var removed=messages.Where(m=>m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation).ToArray();
             var oldMessages=messages.ToArray();var oldHidden=hidden.ToArray();
             peers.TryGetValue(conversation,out var oldPeer);groups.TryGetValue(conversation,out var oldGroup);
@@ -259,6 +272,7 @@ public sealed partial class PeerEngine
     public void DeleteAllData()
     {
         using(WriteState()){
+            foreach(var id in peers.Keys.Concat(groups.Keys))CountClear(id);
             var oldMessages=messages.ToArray();var oldHidden=hidden.ToArray();
             var oldPeers=new Dictionary<string,Peer>(peers);var oldGroups=new Dictionary<string,Group>(groups);
             var oldForgotten=forgotten.ToArray();var oldPendingLeaves=new Dictionary<string,string>(pendingLeaves);

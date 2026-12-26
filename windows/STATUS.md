@@ -1,3 +1,9 @@
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+Here: closing the call window ends the call; nothing is sent after its chat was cleared; Resume leaves a replaced
+file alone; a group without other members refuses messages; group catch-up works with a long history (SYNCREQ3).
+Verified by automatic checks only; no real call was made. The released 3.3.3 does not have this.
+Checks, evidence and what was not run: first entry of PROJECT_STATUS.md. Findings: REVIEW-3.3.3-FINDINGS.md.
+
 2026-12-26 +02:00 Claude — WHOLE APP REVIEWED WITH ASTRA. No change to this platform's code. 42 open findings over all
 platforms, 7 High, in REVIEW-3.3.3-FINDINGS.md; nothing fixed, the user chooses. No security review was completed.
 

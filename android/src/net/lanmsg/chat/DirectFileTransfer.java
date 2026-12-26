@@ -53,6 +53,17 @@ final class DirectFileTransfer {
       e.uploadPolicy.write(output,buffer,0,count);at+=count;
     }
   }
+  static String head(byte[] block,int count)throws IOException{MessageDigest hash=sha();hash.update(block,0,count);return PeerEngine.hex(hash.digest());}
+  /** What a paused download leaves has the recorded beginning; without a record, it is whole blocks or all of it.
+   *  Anything else is a file the user put there meanwhile, which must not be touched. */
+  static boolean isPaused(PeerEngine.Message m,DownloadDestination.FileHandle file,String head)throws IOException {
+    long size=file.size();int first=(int)Math.min(BLOCK,m.fileSize),at=0;if(size==0)return true;
+    if(size<first||size>m.fileSize)return false;
+    if(head==null)return size%BLOCK==0||size==m.fileSize;
+    byte[] data=new byte[first],part=new byte[first];file.position(0);
+    while(at<first){int count=file.read(part,first-at);if(count<=0)return false;System.arraycopy(part,0,data,at,count);at+=count;}
+    return head(data,first).equals(head);
+  }
   static void download(PeerEngine e,PeerEngine.Message m,String reference)throws IOException {
     long networkGeneration=e.generation;
     if(!e.running||e.workerSession.get()!=null&&e.workerSession.get()!=networkGeneration)throw new IOException("Network is offline.");
@@ -64,17 +75,19 @@ final class DirectFileTransfer {
       boolean fresh=!previous.reference.equals(reference);
       boolean cached=e.hasAttachment(m)&&!previous.complete;
       try(DownloadDestination.FileHandle file=e.destinationOpener.open(reference)){
-        if(fresh){file.truncate(0);DownloadDestination.save(e,m,new DownloadDestination(reference,false,e.isFastAttachment(m)));}
+        String head=fresh?"":previous.head;
+        if(!fresh&&!isPaused(m,file,head)){DownloadDestination.forget(e,m);throw new IOException("The file saved there is no longer this download, so it was left as it is. Download again and choose where to save it.");}
+        if(fresh){file.truncate(0);DownloadDestination.save(e,m,new DownloadDestination(reference,false,e.isFastAttachment(m),head));}
         if(cached){
           file.truncate(0);file.position(0);
           try(InputStream input=e.openContent(m)){
             byte[] buffer=new byte[BLOCK];long at=0;MessageDigest hash=sha();
-            while(at<m.fileSize){ResumableTransfer.active(e,m,key);int count=(int)Math.min(buffer.length,m.fileSize-at);PeerEngine.readTransferBlock(input,buffer,count);file.write(buffer,count);hash.update(buffer,0,count);at+=count;e.reportProgress(m.id,at,m.fileSize);}
+            while(at<m.fileSize){ResumableTransfer.active(e,m,key);int count=(int)Math.min(buffer.length,m.fileSize-at);PeerEngine.readTransferBlock(input,buffer,count);if(at==0)DownloadDestination.save(e,m,new DownloadDestination(reference,false,e.isFastAttachment(m),head=head(buffer,count)));file.write(buffer,count);hash.update(buffer,0,count);at+=count;e.reportProgress(m.id,at,m.fileSize);}
             if(!PeerEngine.hex(hash.digest()).equals(m.fileHash))throw new IOException("Stored file is damaged");
           }
           finish(e,m,key,file,reference,e.isFastAttachment(m));return;
         }
-        long size=file.size();if(size>m.fileSize)throw new IOException("Destination changed; choose a new file");
+        long size=file.size();
         long done=size==m.fileSize?size:size/BLOCK*BLOCK;file.truncate(done);file.position(0);
         MessageDigest hash=sha();byte[] buffer=new byte[BLOCK];long scanned=0;
         while(scanned<done){int count=file.read(buffer,(int)Math.min(buffer.length,done-scanned));if(count<=0)throw new IOException("Cannot read saved download");hash.update(buffer,0,count);scanned+=count;}
@@ -90,7 +103,7 @@ final class DirectFileTransfer {
               String[] header=response.split("\t",-1);
               if(header.length<6||!header[0].equals("LM4")||!header[1].equals("DIRECT")||!header[2].equals(m.id)||!header[3].equals(""+done)||!header[4].equals(""+(m.fileSize-done)))throw new IOException("Invalid file response");
               fast=header[5].equals("RAW");if(!(fast&&header.length==8||header[5].equals("TLS")&&header.length==6))throw new IOException("Invalid transfer mode");
-              try{DownloadDestination.save(e,m,new DownloadDestination(reference,false,fast));}catch(IOException failure){throw new StorageFailure(failure);}
+              try{DownloadDestination.save(e,m,new DownloadDestination(reference,false,fast,head));}catch(IOException failure){throw new StorageFailure(failure);}
               Socket raw=null;
               try{
                 Socket payload=session.socket;
@@ -106,6 +119,7 @@ final class DirectFileTransfer {
                 while(done<m.fileSize){
                   ResumableTransfer.active(e,m,key);if(!e.trusted(peer.id,session.fingerprint))throw new IOException("Device verification changed");
                   int count=(int)Math.min(buffer.length,m.fileSize-done);PeerEngine.readTransferBlock(payload.getInputStream(),buffer,count);ResumableTransfer.active(e,m,key);
+                  if(done==0)try{DownloadDestination.save(e,m,new DownloadDestination(reference,false,fast,head=head(buffer,count)));}catch(IOException failure){throw new StorageFailure(failure);}
                   try{file.write(buffer,count);}catch(IOException failure){try{file.truncate(done);file.position(done);}catch(IOException ignored){}throw new StorageFailure(failure);}
                   hash.update(buffer,0,count);done+=count;e.reportProgress(m.id,done,m.fileSize);
                 }
@@ -125,7 +139,7 @@ final class DirectFileTransfer {
   }
   static MessageDigest sha()throws IOException {try{return MessageDigest.getInstance("SHA-256");}catch(GeneralSecurityException failure){throw new IOException(failure);}}
   static void finish(PeerEngine e,PeerEngine.Message m,String key,DownloadDestination.FileHandle file,String reference,boolean fast)throws IOException {
-    file.sync();synchronized(e){ResumableTransfer.active(e,m,key);DownloadDestination.save(e,m,new DownloadDestination(reference,true,fast));}
+    file.sync();synchronized(e){ResumableTransfer.active(e,m,key);DownloadDestination.save(e,m,new DownloadDestination(reference,true,fast,null));}
     // Keep only the selected external copy. Never delete originals or user-selected files.
     e.attachmentPath(m).delete();new File(e.attachmentPath(m)+".resume").delete();e.deleteParts(m);e.downloadNote(m,"");
   }
