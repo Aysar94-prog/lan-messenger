@@ -17,7 +17,7 @@ static class MessageToolsCheck
  public static async Task Run(string output)
  {
   var root=Path.GetFullPath(Path.Combine(output,"message-tools-"+Guid.NewGuid().ToString("N")));
-  Pacing();Rules();LocalState(Path.Combine(root,"local"));Waiting(Path.Combine(root,"waiting"));await Task.WhenAll(Task.Run(()=>Network(Path.Combine(root,"net"))),Task.Run(()=>TakeBack(Path.Combine(root,"back"))));
+  Pacing();Rules();LocalState(Path.Combine(root,"local"));Waiting(Path.Combine(root,"waiting"));await Task.WhenAll(Task.Run(()=>Network(Path.Combine(root,"net"))),Task.Run(()=>TakeBack(Path.Combine(root,"back"))),Task.Run(()=>Busy(Path.Combine(root,"busy"))));
   Console.WriteLine($"PASS|message-tools|{passed} checks");
  }
  static void Pacing()
@@ -41,6 +41,9 @@ static class MessageToolsCheck
   Check(MessageText.SplitQuote("> Sam: hi\nyes")==("Sam: hi","yes"),"reply splits");
   foreach(var plain in new[]{"> only a quote","> \nbody",">no space\nbody","normal\n> later","> a\n  "})Check(MessageText.SplitQuote(plain)==("",plain),"not a reply: "+plain.Replace("\n","\\n"));
   var reply=m with{Text="> Sam: first\nsecond"};Check(MessageText.QuoteLine("Al",reply)=="> Al: second","quoting a reply uses its own words");
+  var answer=m with{Text="> Sam: hi",FileName="a.pdf"};
+  Check(MessageText.SplitQuote(answer)==("Sam: hi","")&&MessageText.SplitQuote(answer with{FileName=""})==("","> Sam: hi")&&MessageText.SplitQuote(answer with{Text="> Sam: hi\nyes"})==("Sam: hi","yes")&&MessageText.SplitQuote(answer with{Text="> "}).Quote=="","a file can answer a quote without words");
+  Check(MessageText.Reply("> Sam: hi"," ")==""&&MessageText.Reply("> Sam: hi"," ",true)=="> Sam: hi"&&MessageText.Reply("> Sam: hi"," yes ",true)=="> Sam: hi\nyes"&&MessageText.Reply("","a",true)=="a","reply text");
   var cut=MessageText.Excerpt(m with{Text=new string('a',98)+"😀😀😀"});
   Check(cut.Length<=100&&cut.EndsWith('…')&&!char.IsHighSurrogate(cut[^2]),"excerpt is cut without breaking an emoji");
   Check(MessageText.Excerpt(m with{FileName=VoiceMarker.FileName("1")})=="Voice message"&&MessageText.Excerpt(m with{FileName="a.pdf"})=="a.pdf","file and voice excerpts");
@@ -63,6 +66,8 @@ static class MessageToolsCheck
    store.AddRange([target,kept,groupMessage,groupMessage with{To="m2"},Text(peer,e.Id,"") with{FileName="call-0-0-0.lanlog"},Text(peer,e.Id,"") with{FileName="Quarterly REPORT.pdf",FileSize=3,FileHash=new string('a',64)}]);
    e.Rename("Local");
    var hits=e.Search(peer,"report");Check(hits.Length==2&&hits[0].Message.FileName.Length>0&&hits[1].Message.Id==target.Id&&hits[1].FromEnd==4,"search covers names and text, newest first, with positions");
+   Check(e.FromEnd(peer,peer,target.Id)==4&&e.FromEnd(group,e.Id,groupMessage.Id)==1&&e.FromEnd(group,peer,target.Id)==0&&e.FromEnd(peer,e.Id,target.Id)==0,"a message's place is found again");
+   store.Add(Text(peer,e.Id,"newer"));Check(e.FromEnd(peer,peer,target.Id)==5,"and follows what arrived since");store.RemoveAt(store.Count-1);
    Check(e.Search(peer,"احمد").Length==1&&e.Search(peer,"lanlog").Length==0&&e.Search(peer,"  ").Length==0&&e.Search(group,"report").Length==0,"search folding and scope");
    Check(e.Search(group,"text").Length==1&&e.Search(peer,"e",1).Length==1,"group copies count once and the limit holds");
    Check(e.ConversationSummaries()[group].Last!.Id==groupMessage.Id&&e.ConversationSummaries()[peer].Last!.FileName=="Quarterly REPORT.pdf","summaries carry the last message");
@@ -71,6 +76,7 @@ static class MessageToolsCheck
    try{e.DeleteMessage(peer,target.Id);throw new Exception("FAIL: delete ignored a failed save");}catch(IOException){}finally{protector.Fail=false;}
    Check(e.Messages(peer).Any(m=>m.Id==target.Id)&&!Hidden(e).Contains(peer+"/"+target.Id)&&File.ReadAllBytes(Path.Combine(root,"state.txt")).SequenceEqual(before),"a failed delete changes nothing");
    int unread=e.ConversationSummaries()[peer].Unread;e.DeleteMessage(peer,target.Id);
+   Check(e.FromEnd(peer,peer,target.Id)==0,"a deleted message has no place");
    Check(unread==1&&e.ConversationSummaries()[peer].Unread==0&&e.Messages(peer).Any(m=>m.Id==kept.Id),"delete removes one message and its unread count");
    Check(e.Pending==2,"both group recipients were queued");e.DeleteMessage(e.Id,groupMessage.Id);Check(e.Pending==0&&e.Messages(group).Length==0,"deleting a group message cancels every queued copy");
    e.DeleteMessage(peer,Guid.NewGuid().ToString());
@@ -81,7 +87,8 @@ static class MessageToolsCheck
   }
   using var again=new PeerEngine(root,"x",protector);Check(again.Messages(peer).All(m=>m.Id!=target.Id)&&Hidden(again).Contains(peer+"/"+target.Id),"delete survives restart");
  }
-  static T Private<T>(PeerEngine e,string method,params object?[] values)=>(T)typeof(PeerEngine).GetMethod(method,Flags)!.Invoke(e,values)!;
+ [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field,Name="queueEpoch")] static extern ref long QueueEpoch(PeerEngine e);
+ static T Private<T>(PeerEngine e,string method,params object?[] values)=>(T)typeof(PeerEngine).GetMethod(method,Flags)!.Invoke(e,values)!;
  static void Refused(Action action,string words,string label){try{action();}catch(IOException e){Check(e.Message.Contains(words),label+", said: "+e.Message);return;}throw new Exception("FAIL: "+label);}
  // Who a message waits for and why, and taking it back, including around a send in progress.
  static void Waiting(string root)
@@ -98,7 +105,13 @@ static class MessageToolsCheck
   Check(list[0].Detail.StartsWith("1 of 4 have it. Waiting for Omar (not verified), Lina (")&&list[0].Attention&&list[0].Consequence.Contains("can still pass it on"),"a partly delivered group message says it cannot be recalled");
   Check(list[1].Detail=="Sara: this device is offline"&&!list[1].Attention&&list[1].Consequence=="Sara has not received it and will not get it.","a one-to-one entry says why it waits");
   Check(list[2].Waiting[0].Reason==WaitReason.NotAContact&&list[2].Message.Time==1700000000000,"an old message to a removed contact is still listed");
-  peers[gone]=new(gone,"Sara","127.0.0.9",9,0);Check(e.WaitingMessages()[1].Name=="Sara · "+sara[..8]&&e.WaitingMessages()[2].Name=="Sara · "+gone[..8],"two contacts with one name can be told apart");peers.Remove(gone);
+  peers[gone]=new(gone,"Sara","127.0.0.9",9,0);Check(e.WaitingMessages()[1].Name=="Sara · "+sara[..8]&&e.WaitingMessages()[2].Name=="Sara · "+gone[..8],"two contacts with one name can be told apart");
+  Check(e.DistinctName(sara)=="Sara · "+sara[..8]&&e.DistinctName(gone)=="Sara · "+gone[..8]&&e.DistinctName(omar)=="Omar"&&e.DistinctName(group)=="Team","also where a recipient is chosen");peers.Remove(gone);
+  // An announcement that arrives while the state is being written must not be lost.
+  PeerEngine.Peer Shown()=>((Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Flags)!.GetValue(e)!)[sara];
+  void Announce(long seen){var shown=(Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Flags)!.GetValue(e)!;lock(typeof(PeerEngine).GetField("gate",Flags)!.GetValue(e)!)shown[sara]=shown[sara] with{Seen=seen};}
+  protector.During=()=>{protector.During=null;Announce(12345);};e.Rename("Local");Check(Shown().Seen==12345,"presence seen during a save is kept");
+  long during=0;protector.During=()=>{protector.During=null;during=Shown().Seen;};e.Rename("Local");Check(during==12345&&Shown().Seen==12345,"and is still there during the next one");Announce(0);peers=(Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Flags)!.GetValue(e)!;
   // A send in progress wins; one that was cut off leaves a doubt behind.
   Check(Private<bool>(e,"BeginSend",one.Id,sara,false)&&e.Waiting(one.Id)!.Sending,"a send in progress is shown");
   Refused(()=>e.CancelWaiting(one.Id),"being sent right now","a message on its way out is not taken back");Check(e.WaitingCount==3,"and stays in the list");
@@ -151,6 +164,20 @@ static class MessageToolsCheck
    c.Revoke(b.Id);b.Queue(c.Id,"not verified back");await Until(()=>b.WaitingMessages().Any(w=>w.Message.Text=="not verified back"&&w.Waiting[0].Reason==WaitReason.NotVerifiedByThem),"a contact who has not verified this device is named as the cause",10);
   }finally{c.Dispose();}
  }
+ // Continuous sending must not hold back the regular check of the other device, which also syncs groups.
+ // The other side here takes a moment to hang up, and new work arrives during every attempt, so one
+ // delivery loop never ends.
+ static async Task Busy(string root)
+ {
+  using var stop=new CancellationTokenSource();var slow=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Parse("127.0.0.37"),46996);slow.Start();
+  _=Task.Run(async()=>{try{while(true){var client=await slow.AcceptTcpClientAsync(stop.Token);_=Task.Delay(200).ContinueWith(_=>client.Dispose());}}catch(Exception){}});
+  try{
+   using var e=new PeerEngine(root,"Busy",new TestProtector(root));var to=Guid.NewGuid().ToString();((Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Flags)!.GetValue(e)!)[to]=new(to,"Slow","127.0.0.37",46996,0,"f","f");
+   e.Start("127.0.0.36",46996,46995);_=Task.Run(async()=>{while(!stop.IsCancellationRequested){Interlocked.Increment(ref QueueEpoch(e));await Task.Delay(10);}});e.Queue(to,"never arrives");
+   await Until(()=>e.DeliveryPasses>=3,"a busy loop runs");long probes=e.DeliveryProbes,passes=e.DeliveryPasses;((DeliveryPacing)typeof(PeerEngine).GetField("deliveryPacing",Flags)!.GetValue(e)!).Reset(to);
+   await Until(()=>e.DeliveryPasses>=passes+3,"and goes on");Check(e.DeliveryProbes>probes,"a busy contact is still checked");
+  }finally{stop.Cancel();slow.Stop();}
+ }
  static async Task Network(string root)
  {
   using var a=new PeerEngine(Path.Combine(root,"a"),"A",new TestProtector(Path.Combine(root,"a")));using var b=new PeerEngine(Path.Combine(root,"b"),"B",new TestProtector(Path.Combine(root,"b")));
@@ -188,6 +215,9 @@ static class MessageToolsCheck
   // Damaged private copy must not be passed on as if it were the original.
   var damaged=voice with{FileHash=new string('0',64)};int count=a.Messages(b.Id).Length;
   try{await a.ForwardAsync(damaged,b.Id);throw new Exception("FAIL: forwarded a damaged file");}catch(IOException){Check(a.Messages(b.Id).Length==count,"damaged file is refused");}
+  // A file sent as the whole answer keeps its quote, which a forward leaves out.
+  b.QueueFile(a.Id,"> A: which one?","answer.png",picture);await Until(()=>a.Messages(b.Id).Any(m=>m.FileName=="answer.png"&&a.HasAttachment(m)),"a file answers a quote");
+  await a.ForwardAsync(a.Messages(b.Id).Last(m=>m.FileName=="answer.png"),b.Id);Check(a.Messages(b.Id).Last() is {FileName:"answer.png",Text:""} sent&&sent.From==a.Id,"and is forwarded without it");
   // Receipts and avatars still travel promptly from an idle state.
   await Task.Delay(3000);a.Queue(b.Id,"receipt check");await Until(()=>b.Messages(a.Id).Any(m=>m.Text=="receipt check"),"message from idle",3);
   b.MarkRead(a.Id);await Until(()=>a.Messages(b.Id).Any(m=>m.Text=="receipt check"&&m.Status=="Seen"),"receipt from idle",6);

@@ -75,8 +75,8 @@ final class WaitingMessages {
       e.refused.keySet().removeIf(key->!ids.contains(key.substring(0,key.indexOf('/'))));
       Map<String,Item> found=new LinkedHashMap<>();
       if(!ids.isEmpty())for(PeerEngine.Message m:e.messages)if(m.from.equals(e.id)&&ids.contains(m.id)){
-        Item item=found.get(m.id);if(item==null){String conversation=m.groupId.isEmpty()?m.to:m.groupId;found.put(m.id,item=new Item(m.copy(),conversation,name(e,conversation)));item.earlier=e.fromEarlierRun.contains(m.id);}
-        if(m.status.equals("Queued"))item.waiting.add(new Recipient(m.to,name(e,m.to),why(e,m)));else item.reached++;
+        Item item=found.get(m.id);if(item==null){String conversation=m.groupId.isEmpty()?m.to:m.groupId;found.put(m.id,item=new Item(m.copy(),conversation,distinctName(e,conversation)));item.earlier=e.fromEarlierRun.contains(m.id);}
+        if(m.status.equals("Queued"))item.waiting.add(new Recipient(m.to,distinctName(e,m.to),why(e,m)));else item.reached++;
       }
       for(String key:e.unconfirmed){Item item=found.get(key.substring(0,key.indexOf('/')));if(item!=null)item.unconfirmed=true;}
       List<Item> result=new ArrayList<>(found.values());result.sort((a,b)->Long.compare(b.message.time,a.message.time));return result;
@@ -84,9 +84,11 @@ final class WaitingMessages {
   }
   static Item find(PeerEngine e,String id){for(Item item:list(e))if(item.message.id.equals(id))return item;return null;}
   /** Two contacts or groups can carry the same name; the short id is what tells them apart. */
-  private static String name(PeerEngine e,String id){
-    String name=e.displayName(id);boolean twin=false;for(PeerEngine.Peer p:e.peers.values())twin|=!p.id.equals(id)&&p.name.equals(name);for(PeerEngine.Group g:e.groups.values())twin|=!g.id.equals(id)&&g.name.equals(name);
-    return twin?name+" · "+id.substring(0,Math.min(8,id.length())):name;
+  static String distinctName(PeerEngine e,String id){
+    synchronized(e){
+      String name=e.displayName(id);boolean twin=false;for(PeerEngine.Peer p:e.peers.values())twin|=!p.id.equals(id)&&p.name.equals(name);for(PeerEngine.Group g:e.groups.values())twin|=!g.id.equals(id)&&g.name.equals(name);
+      return twin?name+" · "+id.substring(0,Math.min(8,id.length())):name;
+    }
   }
   private static Reason why(PeerEngine e,PeerEngine.Message m){
     if(e.sendingNow.contains(key(m.id,m.to)))return Reason.SENDING;

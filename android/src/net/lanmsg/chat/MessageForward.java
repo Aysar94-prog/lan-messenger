@@ -11,7 +11,7 @@ final class MessageForward {
   /** Blocking file and crypto work; call off the UI thread. Delivery is left to the caller's flush. */
   static void send(PeerEngine e,PeerEngine.Message m,String conversation)throws IOException {
     if(!allowed(m))throw new IOException("Call history cannot be forwarded.");
-    String text=MessageText.splitQuote(m.text)[1];
+    String text=MessageText.splitQuote(m)[1];
     if(m.fileName.isEmpty()){e.queueLocal(conversation,text);return;}
     if(!e.hasAttachment(m))throw new IOException("Download this file before forwarding it.");
     if(m.fileSize>PeerEngine.MAX_FILE_SIZE)throw new IOException("Files over 1 GB cannot be forwarded. Send the saved copy with Fast file.");

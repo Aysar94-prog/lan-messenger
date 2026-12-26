@@ -19,7 +19,7 @@ sealed partial class ChatWindow
     {
         foreach(ToolStripItem item in messageMenu.Items.Cast<ToolStripItem>().ToArray())item.Dispose();messageMenu.Items.Clear();
         void Add(string text,Action action)=>messageMenu.Items.Add(new ToolStripMenuItem(text,null,(_,_)=>action()));
-        bool call=!PeerEngine.CanForward(m),local=m.FileName.Length>0&&!call&&engine.HasAttachment(m);var body=MessageText.SplitQuote(m.Text).Body;
+        bool call=!PeerEngine.CanForward(m),local=m.FileName.Length>0&&!call&&engine.HasAttachment(m);var body=MessageText.SplitQuote(m).Body;
         if(!call&&composer.Enabled)Add("Reply",()=>StartReply(m));
         if(body.Trim().Length>0)Add("Copy text",()=>CopyText(body));
         if(local&&PeerEngine.IsImageAttachment(m)&&m.FileSize<=ThumbnailPreviewCap)Add("Copy image",()=>CopyImage(m));
@@ -81,7 +81,7 @@ sealed partial class ChatWindow
     // ---- Forward ----
     void ForwardMessage(PeerEngine.Message m)
     {
-        var targets=engine.Groups.Where(g=>!engine.PendingOwnershipHandoff(g.Id)).Select(g=>new ContactItem(g.Id,g.Name,"",true)).Concat(engine.Peers.Where(p=>p.Trusted).Select(p=>new ContactItem(p.Id,p.Name,""))).OrderBy(t=>t.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var targets=engine.Groups.Where(g=>!engine.PendingOwnershipHandoff(g.Id)).Select(g=>new ContactItem(g.Id,engine.DistinctName(g.Id),"",true)).Concat(engine.Peers.Where(p=>p.Trusted).Select(p=>new ContactItem(p.Id,engine.DistinctName(p.Id),""))).OrderBy(t=>t.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
         if(targets.Length==0){MessageBox.Show(this,"Verify a contact first.","Forward");return;}
         using var dialog=new ThemedForm{Text="Forward to",Size=new Size(S(400),S(480)),StartPosition=FormStartPosition.CenterParent,Font=Font,MinimizeBox=false,MaximizeBox=false};
         var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(S(16)),ColumnCount=1,RowCount=3};layout.RowStyles.Add(new(SizeType.Absolute,S(40)));layout.RowStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.Absolute,S(48)));
@@ -98,10 +98,21 @@ sealed partial class ChatWindow
 
     // ---- Links and direction ----
     static readonly Regex link=new(@"\bhttps?://[^\s<>""']+",RegexOptions.IgnoreCase|RegexOptions.Compiled,TimeSpan.FromMilliseconds(200));
+    // Where an address ends: without the punctuation of the sentence around it, and with a closing
+    // bracket only when the address itself opened one. Android has the same rule in MessageBody.linkEnd.
+    static int LinkEnd(string text,int start,int end)
+    {
+        for(;end>start;end--){
+            var c=text[end-1];if(".,;:!?'\u00BB\u201D\u2019\u2026*\u060C\u061B\u061F".Contains(c))continue;
+            if(c is ')' or ']' or '}'){char open=c==')'?'(':c==']'?'[':'{';int depth=0;foreach(var x in text.AsSpan(start,end-start))depth+=x==open?1:x==c?-1:0;if(depth<0)continue;}
+            break;
+        }
+        return end;
+    }
     static IEnumerable<(int Start,string Url)> Links(string text)
     {
         MatchCollection found;try{found=link.Matches(text);_=found.Count;}catch(RegexMatchTimeoutException){yield break;}
-        foreach(Match m in found){var url=m.Value.TrimEnd('.',',',';',':','!','?',')',']','}','،','؛','؟');if(Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Host.Length>0&&uri.Scheme is "http" or "https")yield return (m.Index,url);}
+        foreach(Match m in found){var url=text[m.Index..LinkEnd(text,m.Index,m.Index+m.Length)];if(Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Host.Length>0&&uri.Scheme is "http" or "https")yield return (m.Index,url);}
     }
     // A message can come from anyone on the network, so only web addresses are ever opened, and the
     // real destination is shown first.

@@ -22,10 +22,10 @@ static class Gallery
   IEnumerable<Control> All(Control c){yield return c;foreach(Control child in c.Controls)foreach(var d in All(child))yield return d;}
   void Print(Form f,string name){f.Refresh();using var b=new Bitmap(f.Width,f.Height);using(var g=Graphics.FromImage(b)){var dc=g.GetHdc();PrintWindow(f.Handle,dc,2);g.ReleaseHdc(dc);}b.Save(Path.Combine(root,name+".png"));}
   // Opens a modal window through its own path, moves it off screen, takes its picture and closes it.
-  void Dialog(string name,Action open)
+  void Dialog(string name,Action open,Action<Form>? look=null)
   {
    int ticks=0;bool seen=false;using var timer=new System.Windows.Forms.Timer{Interval=15};
-   timer.Tick+=(_,_)=>{var f=Application.OpenForms.Cast<Form>().LastOrDefault(x=>x!=form&&x.Visible);if(f==null)return;f.Location=new(-4000,-4000);if(++ticks<12)return;timer.Stop();seen=true;Print(f,name);
+   timer.Tick+=(_,_)=>{var f=Application.OpenForms.Cast<Form>().LastOrDefault(x=>x!=form&&x.Visible);if(f==null)return;f.Location=new(-4000,-4000);if(++ticks<12)return;timer.Stop();seen=true;Print(f,name);try{look?.Invoke(f);}catch(Exception e){Console.Error.WriteLine(e);Environment.ExitCode=1;}
     foreach(var c in All(f).Where(c=>c.Visible&&c is Button or Label or CheckBox or TextBox or ListBox))if(c.Parent is {} p&&p is not ScrollableControl{AutoScroll:true}&&(c.Right>p.ClientSize.Width+2||c.Bottom>p.ClientSize.Height+2))Console.WriteLine($"CUT in {name}: {c.GetType().Name} {c.Text} {c.Bounds} in {p.ClientSize}");
     f.Close();};
    timer.Start();open();Check(seen,name+" opens");
@@ -88,6 +88,11 @@ static class Gallery
     Call("OpenSearch");Get<TextBox>("searchBox").Text="NEEDLE";await Until(()=>Get<Label>("searchCount").Text=="1 of 1","search finds the old message");
     var hit=All(feed).First(c=>c.Text=="The needle is here").Parent!;Check(hit.Top>=0&&hit.Bottom<=feed.ClientSize.Height,"search scrolls to the message");Check(Get<Control>("jumpLatest").Visible,"jump-to-latest is offered");Shot("search-light");
     Call("CloseSearch");Get<Button>("jumpLatest").PerformClick();Check((bool)type.GetProperty("AtEnd",Any)!.GetValue(form)!&&!Get<Control>("jumpLatest").Visible,"jump returns to the end");
+    // A result found before many messages arrived: its stored position is out of date.
+    var early=engine.Search(sara.Id,"Earlier note 5").Last();Check(early.Message.Text=="Earlier note 5"&&!All(feed).Any(c=>c.Text==early.Message.Text),"an older message is not loaded yet");
+    Call("ShowMessage",early with{FromEnd=1});Check(All(feed).Any(c=>c.Text==early.Message.Text)&&Get<Label>("searchCount").Text!="Deleted","a result is found where it is now");Call("ScrollToEnd");
+    var linkEnd=type.GetMethod("LinkEnd",BindingFlags.NonPublic|BindingFlags.Static)!;string Url(string text)=>text[..(int)linkEnd.Invoke(null,[text,0,text.Length])!];
+    foreach(var (text,url) in new[]{("https://x.y/a_(b)","https://x.y/a_(b)"),("https://x.y/a).","https://x.y/a"),("https://x.y/a_b_","https://x.y/a_b_"),("https://x.y/a؟","https://x.y/a"),("https://x.y/a[1]]!","https://x.y/a[1]")})Check(Url(text)==url,"link ends right: "+text+", saw "+Url(text));
     // Dark theme: applies without a restart and keeps the draft and the position.
     composer.Text="unsent draft";var modes=type.Assembly.GetType("LanMessenger.ThemeMode")!;Slow("before theme");var themed=System.Diagnostics.Stopwatch.StartNew();Call("SetTheme",Enum.Parse(modes,"Dark"));Console.WriteLine($"theme switch with {feed.Controls.Count} rows: {themed.ElapsedMilliseconds} ms");Check(themed.ElapsedMilliseconds<4000,"theme switch stays quick");
     Check(composer.Text=="unsent draft"&&(bool)type.GetProperty("AtEnd",Any)!.GetValue(form)!,"theme switch keeps draft and position");
@@ -97,6 +102,13 @@ static class Gallery
     using(var picture=new Bitmap(300,200)){using(var g=Graphics.FromImage(picture))g.Clear(Color.Teal);Call("StagePastedImage",picture);}
     var pasted=Get<string>("pendingAttachmentPath");Check(File.Exists(pasted),"pasted image staged");Call("StartReply",notes);composer.Text="line one\r\nline two\r\nline three";Shot("composer-dark");
     Call("ClearPendingAttachment");Check(!File.Exists(pasted),"discarded paste is removed");Call("CancelReply");composer.Clear();
+    // A voice message or a file can answer a quote, with or without words.
+    async Task<string> Record(){var id=engine.CreateVoiceDraft(sara.Id,false);using(var writer=engine.OpenVoiceDraftWriter(id)){for(int i=0;i<40;i++)await writer.WriteFrame(new byte[640]);await writer.CloseAsync();}engine.FinalizeVoiceDraft(id);return id;}
+    var spoken=await Record();Call("StartReply",notes);composer.Text="listen";Call("SendVoiceDraftClicked",spoken);await Until(()=>sara.Messages(engine.Id).Any(m=>m.FileName.EndsWith(".lanvoice.wav")&&m.Text.StartsWith("> Sara: Here is the view")&&m.Text.EndsWith("\nlisten")),"a voice reply takes its quote");
+    await Until(()=>Get<string>("replyQuote")==""&&composer.Text=="","and clears the quote and the words");
+    spoken=await Record();Call("StartReply",notes);Call("SendVoiceDraftClicked",spoken);await Until(()=>sara.Messages(engine.Id).Any(m=>m.FileName.EndsWith(".lanvoice.wav")&&m.Text.StartsWith("> Sara: Here is the view")&&!m.Text.Contains('\n')),"also without words");await Until(()=>Get<string>("replyQuote")=="","and clears that quote");
+    using(var picture=new Bitmap(60,40))Call("StagePastedImage",picture);Call("StartReply",notes);await (Task)Call("Send")!;await Until(()=>sara.Messages(engine.Id).Any(m=>m.FileName.EndsWith(".png")&&m.From==engine.Id&&m.Text.StartsWith("> Sara: Here is the view")),"a picture without words keeps its quote");
+    Call("Render");Check(Get<string>("replyQuote")==""&&!All(feed).Any(c=>c.Text.StartsWith("> Sara")),"quotes of files are drawn as quotes");Shot("file-replies-dark");
     // Delete for me, through the window's own path.
     int count=engine.Messages(sara.Id).Length;Call("DeleteMessageNow",engine.Messages(sara.Id).First(m=>m.Text.StartsWith("Good morning")));
     Check(engine.Messages(sara.Id).Length==count-1&&!All(feed).Any(c=>c.Text.StartsWith("Good morning")),"deleted message leaves the window");
@@ -126,6 +138,11 @@ static class Gallery
   Set("pendingAttachmentPath","x");Check(Blocked()?.Contains("unsent file")==true,"an unsent file does not get these words as its caption");Set("pendingAttachmentPath",null);Check(Blocked()==null,"and an empty message box is free");
   composer.Text="started";Call("TakeBackNow",engine.WaitingMessages().First(w=>w.Message.Text=="second line"),form);Check(composer.Text=="started\r\nsecond line","text already started is kept");composer.Clear();
     Check((bool)Call("CancelWaitingNow",engine.WaitingMessages().Select(w=>w.Message.Id).ToArray(),form)!&&engine.WaitingCount==0&&!Get<Label>("status").Text.Contains("queued"),"deleting all empties the queue");Dialog("dialog-queued-empty",()=>Call("ShowWaiting"));
+    // Two contacts with one name are told apart when forwarding.
+    var known=(Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Any)!.GetValue(engine)!;var twin=Guid.NewGuid().ToString();lock(gate)known[twin]=known[sara.Id] with{Id=twin};
+    Dialog("dialog-forward-same-name",()=>Call("ForwardMessage",notes),f=>{var names=All(f).OfType<ListBox>().Single().Items.Cast<object>().Select(o=>Prop(o,"Name")).ToArray();Check(names.Contains("Sara · "+sara.Id[..8])&&names.Contains("Sara · "+twin[..8]),"same names carry their ID, saw "+string.Join(" | ",names));});lock(gate)known.Remove(twin);
+    // Deleting the only conversation on show leaves an empty list, not the deleted row.
+    ahmad.GoOffline();Get<TextBox>("contactFilter").Text="احمد";Check(contacts.Items.Count==1,"one conversation on show");engine.DeleteConversation(ahmad.Id);Call("ForgetView",ahmad.Id);Call("Render");Check(contacts.Items.Count==0,"a deleted conversation leaves the list, saw "+contacts.Items.Count);Get<TextBox>("contactFilter").Clear();
     form.Size=new(1120,780);Call("OpenConversation",(object?)null);Shot("welcome-light-again");
     Console.WriteLine($"PASS: window gallery, {checks} checks");
    }catch(Exception e){Console.Error.WriteLine(e is TargetInvocationException t?t.InnerException:e);try{Shot("failure");}catch{}Environment.ExitCode=1;}

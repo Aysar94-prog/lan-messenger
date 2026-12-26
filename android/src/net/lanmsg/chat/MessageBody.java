@@ -19,7 +19,7 @@ final class MessageBody {
 
   static int linkEnd(String text,int start,int end){
     while(end>start){char c=text.charAt(end-1);
-      if(".,;:!?'»”’…*_".indexOf(c)>=0){end--;continue;}
+      if(".,;:!?'»”’…*".indexOf(c)>=0){end--;continue;}
       // A closing bracket belongs to the sentence unless the address itself opened one.
       if(c==')'||c==']'||c=='}'){char open=c==')'?'(':c==']'?'[':'{';int depth=0;for(int i=start;i<end;i++){if(text.charAt(i)==open)depth++;else if(text.charAt(i)==c)depth--;}if(depth<0){end--;continue;}}
       break;
@@ -46,7 +46,7 @@ final class MessageBody {
 
   static void add(MainActivity activity,LinearLayout card,PeerEngine.Message m,int maxBubble){
     if(m.text.isEmpty())return;
-    String[] parts=MessageText.splitQuote(m.text);if(!parts[0].isEmpty())card.addView(quote(activity,parts[0],maxBubble));
+    String[] parts=MessageText.splitQuote(m);if(!parts[0].isEmpty())card.addView(quote(activity,parts[0],maxBubble));if(parts[1].isEmpty())return;
     TextView text=activity.label("",17);text.setMaxWidth(maxBubble);text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     // Order matters: a selectable TextView handles a tap on a span only when its link mask is set,
     // and setting the mask before the text would make the platform add links of its own.

@@ -166,7 +166,7 @@ final class VoiceUi {
     PeerEngine e = activity.engine(); if (e == null) return;
     PeerEngine.VoiceDraft draft = e.getVoiceDraft(draftId);
     final String typed = draft != null && activity.selected != null && activity.selected.equals(draft.conversationId) && activity.composer != null ? activity.composer.getText().toString() : "";
-    final String quote = draft == null ? null : activity.replies.get(draft.conversationId), caption = MessageText.reply(quote, typed);
+    final String quote = draft == null ? null : activity.replies.get(draft.conversationId), caption = MessageText.reply(quote, typed, true);
     if (caption.length() > MessageText.MAX_LENGTH) { activity.tooLong(caption.length()); return; }
     new Thread(() -> {
       try {
@@ -196,7 +196,7 @@ final class VoiceUi {
   // same as a received Playable card -- the draft itself is unaffected, still fully Delete/Sendable.
   static void renderVoicePanel(MainActivity activity) {
     if (activity.attachmentDraft == null) return;
-    if (activity.pendingAttachmentUri != null) return; // AttachmentFlow.renderPendingAttachment owns the panel here.
+    if (activity.pendingAttachmentUri != null || activity.preparingAttachment) return; // AttachmentFlow.renderPendingAttachment owns the panel here.
     PeerEngine e = activity.engine();
     boolean recordingHere = activity.recordingConversation != null && activity.recordingConversation.equals(activity.selected);
     PeerEngine.VoiceDraft draft = null;

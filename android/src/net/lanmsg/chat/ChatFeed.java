@@ -21,7 +21,7 @@ final class ChatFeed {
     Button jump=new Button(activity);jump.setAllCaps(false);jump.setTextSize(15);jump.setTypeface(null,Typeface.BOLD);jump.setTextColor(activity.theme.accent);jump.setPadding(activity.dp(14),0,activity.dp(14),0);jump.setMinWidth(activity.dp(44));jump.setMinimumWidth(activity.dp(44));
     jump.setBackground(activity.ripple(activity.pillBg(activity.theme.dark?activity.theme.pill:activity.theme.surface)));jump.setVisibility(View.GONE);jump.setOnClickListener(v->jumpToLatest(activity));
     FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,activity.dp(44),Gravity.BOTTOM|Gravity.RIGHT);params.setMargins(0,0,activity.dp(12),activity.dp(12));area.addView(jump,params);
-    activity.jumpLatest=jump;activity.unseenBelow=0;activity.lastTotal=-1;activity.stickToEnd=false;
+    activity.jumpLatest=jump;if(!activity.selected.equals(activity.feedConversation))activity.unseenBelow=0;activity.feedConversation=activity.selected;activity.lastTotal=-1;activity.stickToEnd=false;
     activity.scroll.setOnScrollChangeListener((View.OnScrollChangeListener)(view,x,y,oldX,oldY)->{
       updateJump(activity);
       if(!activity.loadingEarlier&&y<=activity.dp(24)&&oldY>y)loadEarlier(activity);
@@ -33,7 +33,7 @@ final class ChatFeed {
   static void toEnd(MainActivity activity){activity.scroll.scrollTo(0,activity.feed.getHeight());}
   static boolean atBottom(MainActivity activity){return activity.skipNewest==0&&activity.feed.getHeight()-activity.scroll.getScrollY()-activity.scroll.getHeight()<activity.dp(120);}
   static void updateJump(MainActivity activity){
-    if(activity.jumpLatest==null||activity.feed==null)return;boolean bottom=atBottom(activity);if(bottom)activity.unseenBelow=0;
+    if(activity.jumpLatest==null||activity.feed==null)return;boolean bottom=atBottom(activity);if(bottom&&activity.unseenBelow>0){activity.unseenBelow=0;activity.markRead();}
     activity.jumpLatest.setVisibility(bottom?View.GONE:View.VISIBLE);int count=activity.unseenBelow;
     activity.jumpLatest.setText(count>0?"↓  "+(count>99?"99+":count):"↓");activity.jumpLatest.setContentDescription(count>0?"Go to the newest message, "+count+" new":"Go to the newest message");
   }
@@ -51,7 +51,7 @@ final class ChatFeed {
   }
 
   static void render(MainActivity activity,PeerEngine e,PeerEngine.Peer peer,PeerEngine.Group group){
-    String conversation=activity.selected;int visible=activity.visibleMessageCounts.getOrDefault(conversation,FIRST_PAGE);boolean bottom=atBottom(activity)||activity.stickToEnd;
+    String conversation=activity.selected;int visible=activity.visibleMessageCounts.getOrDefault(conversation,FIRST_PAGE);boolean bottom=atBottom(activity)&&activity.unseenBelow==0||activity.stickToEnd;if(activity.stickToEnd)activity.unseenBelow=0;
     PeerEngine.MessagePage page=e.recentMessages(conversation,visible,activity.skipNewest);
     int added=activity.lastTotal<0?0:page.totalCount-activity.lastTotal;activity.lastTotal=page.totalCount;
     if(added>0&&!bottom){
@@ -59,6 +59,9 @@ final class ChatFeed {
       activity.unseenBelow+=added;visible+=added;activity.visibleMessageCounts.put(conversation,visible);if(activity.skipNewest>0)activity.skipNewest+=added;
       page=e.recentMessages(conversation,visible,activity.skipNewest);
     }
+    // Read means the reader got to it: not while an old result, or an earlier part of the chat, is
+    // on screen and it arrived below. updateJump does the rest once the end is reached.
+    if(activity.skipNewest==0&&activity.unseenBelow==0&&e.unread(conversation)>0){activity.markRead();page=e.recentMessages(conversation,visible,activity.skipNewest);}
     List<PeerEngine.Message> messages=page.items;long now=System.currentTimeMillis();
     StringBuilder signature=new StringBuilder(conversation).append(page.totalCount-messages.size()).append('/').append(activity.skipNewest).append('/').append(MessageText.day(now)).append(peer==null||peer.trusted());
     for(PeerEngine.Message m:messages)signature.append(m.id).append(m.status).append(e.hasAttachment(m)).append(e.downloading(m));

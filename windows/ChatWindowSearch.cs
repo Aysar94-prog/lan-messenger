@@ -53,10 +53,11 @@ sealed partial class ChatWindow
     {
         if(selected==null)return;var key=hit.Message.From+"/"+hit.Message.Id;
         if(!cards.ContainsKey(key)){
-            if(hit.FromEnd>MaxJumpMessages){ShowOldMessage(hit.Message);return;}
+            // Looked up again: any number of messages may have arrived or gone since the search ran.
+            int fromEnd=engine.FromEnd(selected,hit.Message.From,hit.Message.Id);if(fromEnd==0){searchCount.Text="Deleted";return;}
+            if(fromEnd>MaxJumpMessages){ShowOldMessage(hit.Message);return;}
             if(!chatViews.TryGetValue(selected,out var view))return;
-            // New messages may have arrived since the search ran; a few extra rows cover them.
-            chatViews[selected]=view with{VisibleCount=Math.Max(view.VisibleCount,hit.FromEnd+5)};lastFeed="";Render();
+            chatViews[selected]=view with{VisibleCount=Math.Max(view.VisibleCount,fromEnd+5)};lastFeed="";Render();
         }
         if(!cards.TryGetValue(key,out var entry)){searchCount.Text="Deleted";return;}
         feed.AutoScrollPosition=new Point(0,Math.Max(0,entry.card.Top-feed.AutoScrollPosition.Y-feed.ClientSize.Height/3));feed.Invalidate(true);

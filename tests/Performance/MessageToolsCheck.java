@@ -36,7 +36,8 @@ public final class MessageToolsCheck {
     m.text=String.join("",Collections.nCopies(98,"a"))+"\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00";String cut=MessageText.excerpt(m);
     check(cut.length()<=100&&cut.endsWith("…")&&!Character.isHighSurrogate(cut.charAt(cut.length()-2)),"excerpt is cut without breaking an emoji");
     m.fileName=VoiceMarker.fileName("1");check(MessageText.excerpt(m).equals("Voice message"),"voice excerpt");m.fileName="a.pdf";check(MessageText.excerpt(m).equals("a.pdf"),"file excerpt");
-    check(MessageText.reply("> Sam: hi"," yes ").equals("> Sam: hi\nyes")&&MessageText.reply(null,"a").equals("a")&&MessageText.reply("> Sam: hi"," ").isEmpty(),"reply text");
+    check(MessageText.reply("> Sam: hi"," yes ",false).equals("> Sam: hi\nyes")&&MessageText.reply(null,"a",true).equals("a")&&MessageText.reply("> Sam: hi"," ",false).isEmpty()&&MessageText.reply("> Sam: hi"," ",true).equals("> Sam: hi"),"reply text");
+    m.text="> Sam: hi";boolean answered=Arrays.equals(MessageText.splitQuote(m),new String[]{"Sam: hi",""});m.fileName="";check(answered&&Arrays.equals(MessageText.splitQuote(m),new String[]{"","> Sam: hi"}),"a file can answer a quote without words");
     check(PeerEngine.foldSearch("أَهْلاً إلى المدرسةِ").equals(PeerEngine.foldSearch("اهلا الي المدرسه")),"Arabic variants and vowel marks fold together");
     check(PeerEngine.foldSearch("HeLLo").equals("hello"),"case folds");
     SimpleDateFormat at=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT);long now=at.parse("2026-01-01 09:00").getTime();
@@ -65,6 +66,8 @@ public final class MessageToolsCheck {
       e.messages.addAll(Arrays.asList(target,kept,groupMessage,copy,file(peer,e.id,CallLogMarker.encode(false,false,0)),file(peer,e.id,VoiceMarker.fileName("abc")),report));e.save();
       List<PeerEngine.SearchHit> hits=e.search(peer,"report",200);
       check(hits.size()==2&&hits.get(0).message.id.equals(report.id)&&hits.get(0).fromEnd==1&&hits.get(1).message.id.equals(target.id)&&hits.get(1).fromEnd==5,"search covers names and text, newest first, with positions");
+      check(e.fromEnd(peer,peer,target.id)==5&&e.fromEnd(group,e.id,groupMessage.id)==1&&e.fromEnd(group,peer,target.id)==0&&e.fromEnd(peer,e.id,target.id)==0,"a message's place is found again");
+      e.messages.add(text(peer,e.id,"newer","","Seen"));check(e.fromEnd(peer,peer,target.id)==6,"and follows what arrived since");e.messages.remove(e.messages.size()-1);
       check(e.search(peer,"احمد",200).size()==1&&e.search(peer,"lanlog",200).isEmpty()&&e.search(peer,"  ",200).isEmpty()&&e.search(group,"report",200).isEmpty(),"search folding and scope");
       check(e.search(peer,"voice MESS",200).size()==1&&e.search(peer,"lanvoice",200).isEmpty(),"voice messages match by their words");
       check(e.search(group,"text",200).size()==1&&e.search(peer,"e",1).size()==1,"group copies count once and the limit holds");
@@ -110,7 +113,8 @@ public final class MessageToolsCheck {
       WaitingMessages.Item team=list.get(0);check(team.name.equals("Team")&&team.conversation.equals(group)&&team.reached==1&&team.waiting.size()==3&&team.waiting.get(0).reason==WaitingMessages.Reason.NOT_VERIFIED&&team.waiting.get(1).reason==WaitingMessages.Reason.KEY_CHANGED&&team.waiting.get(2).reason==WaitingMessages.Reason.NOT_A_CONTACT,"a group entry names who is still missing and why");
       check(team.detail().startsWith("1 of 4 have it. Waiting for Omar (not verified), Lina (")&&team.attention()&&team.consequence().contains("can still pass it on"),"a partly delivered group message says it cannot be recalled");
       check(list.get(1).detail().equals("Sara: this device is offline")&&!list.get(1).attention()&&list.get(1).consequence().equals("Sara has not received it and will not get it."),"a one-to-one entry says why it waits");
-      contact(e,gone,"Sara","","");check(WaitingMessages.list(e).get(1).name.equals("Sara · "+sara.substring(0,8))&&WaitingMessages.list(e).get(2).name.equals("Sara · "+gone.substring(0,8)),"two contacts with one name can be told apart");e.peers.remove(gone);
+      contact(e,gone,"Sara","","");check(WaitingMessages.list(e).get(1).name.equals("Sara · "+sara.substring(0,8))&&WaitingMessages.list(e).get(2).name.equals("Sara · "+gone.substring(0,8)),"two contacts with one name can be told apart");
+      check(WaitingMessages.distinctName(e,sara).equals("Sara · "+sara.substring(0,8))&&WaitingMessages.distinctName(e,omar).equals("Omar")&&WaitingMessages.distinctName(e,group).equals("Team"),"also where a recipient is chosen");e.peers.remove(gone);
       check(WaitingMessages.beginSend(e,one.id,sara,false)&&WaitingMessages.find(e,one.id).waiting.get(0).reason==WaitingMessages.Reason.SENDING,"a send in progress is shown");
       refused(()->{WaitingMessages.cancel(e,one.id);return null;},"being sent right now","a message on its way out is not taken back");check(WaitingMessages.count(e)==3,"and stays in the list");
       WaitingMessages.endSend(e,one.id,sara,false);check(WaitingMessages.find(e,one.id).unconfirmed&&WaitingMessages.find(e,one.id).consequence().contains("may already have it"),"a cut-off send is reported as uncertain");
@@ -200,6 +204,9 @@ public final class MessageToolsCheck {
       String voiceId=UUID.randomUUID().toString();a.queueContentStream(b.id,"",VoiceMarker.fileName(voiceId),new ByteArrayInputStream(picture),picture.length,null,false,voiceId);
       MessageForward.send(a,find(a,b.id,m->m.id.equals(voiceId)),b.id);List<PeerEngine.Message> sent=a.messages(b.id);PeerEngine.Message voice=sent.get(sent.size()-1);
       check(!voice.id.equals(voiceId)&&VoiceMarker.classify(voice.fileName,"Normal",voice.id).equals(VoiceMarker.CANDIDATE),"forwarded voice keeps a valid marker");
+      // A file sent as the whole answer keeps its quote, which a forward leaves out.
+      b.queueFile(a.id,"> A: which one?","answer.png",picture);until(()->find(a,b.id,m->m.fileName.equals("answer.png")&&a.hasAttachment(m))!=null,"a file answers a quote",30);
+      MessageForward.send(a,find(a,b.id,m->m.fileName.equals("answer.png")),b.id);PeerEngine.Message passedOn=find(a,b.id,m->m.fileName.equals("answer.png"));check(passedOn.from.equals(a.id)&&passedOn.text.isEmpty(),"and is forwarded without it");
       deleteWhileDownloading(a,b,new File(root,"chosen.bin"));
     }
   }

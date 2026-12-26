@@ -2,8 +2,8 @@ param(
   [string]$SdkRoot = 'C:\Program Files (x86)\Android\android-sdk',
   [string]$JdkRoot = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14',
   [string]$BuildRoot = (Join-Path $PSScriptRoot '..\..\outputs\.build\android'),
-  [string]$VersionName = '3.3',
-  [int]$VersionCode = 110,
+  [string]$VersionName = '3.3.1',
+  [int]$VersionCode = 111,
   [switch]$GenerateDevelopmentKey,
   [switch]$Arm64Only
 )

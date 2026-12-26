@@ -1,10 +1,22 @@
 # Open findings from the joint review of release 3.2
 
 Reviewed 2026-12-26 by Codex (Astra) and Claude, statically, over `92460ff..a04f8b3`. Every entry was
-checked in the code by both. Severity is the agreed one. Nothing in the Open list is fixed yet: the user
-picks what to do. No way around device verification or the encrypted connection was found.
+checked in the code by both. Severity is the agreed one. The user chose to fix the High and Medium ones, done in
+3.3.1; the Low ones in the Open list wait. No way around device verification or the encrypted connection was found.
 
 ## Open
+
+| Id | Where | Problem | Severity |
+|---|---|---|---|
+| A05 | Windows `DeleteTransfer` | Deleting a message whose file is in use leaves the encrypted file on disk | Low |
+| A09 | Windows `SetAvatar` | Removing the profile picture reaches others a few seconds late | Low |
+| UI-11 | Windows paste | Two pictures pasted within one second share a file name, and sending the second fails | Low |
+| A10 | `tests/run_parallel.py` | The default list leaves out `version_interop`, which needs a build of the previous release | Low |
+| A11, UI-12 | `RELEASE-NOTES-3.2.md` | Search ignores hamza on alef only, and the call window stays dark in the light theme; the notes say more | Low |
+
+## Fixed in 3.3.1
+
+Each has a check in tests/, except where noted.
 
 | Id | Where | Problem | Severity |
 |---|---|---|---|
@@ -20,11 +32,10 @@ picks what to do. No way around device verification or the encrypted connection 
 | UI-10 | Android `MessageBody`, Windows `Links` | Links ending in `_` (Android) or in a matching `)` (Windows) are shortened | Medium |
 | A03 | Windows `StartDelivery` | Sending without a pause to one member can delay fetching missed group messages from that member | Medium |
 | A04 | Windows `Remember`, `Save` | A presence announcement that arrives during a save is forgotten, so a contact can look offline for a moment | Medium |
-| A05 | Windows `DeleteTransfer` | Deleting a message whose file is in use leaves the encrypted file on disk | Low |
-| A09 | Windows `SetAvatar` | Removing the profile picture reaches others a few seconds late | Low |
-| UI-11 | Windows paste | Two pictures pasted within one second share a file name, and sending the second fails | Low |
-| A10 | `tests/run_parallel.py` | The default list leaves out `version_interop`, which needs a build of the previous release | Low |
-| A11, UI-12 | `RELEASE-NOTES-3.2.md` | Search ignores hamza on alef only, and the call window stays dark in the light theme; the notes say more | Low |
+
+A06: deleting all data, and a video that finishes decrypting just after its message is deleted, have no check.
+Found on the way: a file or voice message sent as a reply without words lost its quote (Windows) or left it
+for the next message (Android).
 
 ## Fixed in 3.3
 

@@ -40,7 +40,7 @@ sealed partial class ChatWindow
         card.SetRun(false,S(10),S(2));
         // Only a group needs to say who wrote each message.
         if(message.GroupId.Length>0&&!mine){var name=MessageLabel(engine.DisplayName(message.From),9.5f,Theme.Name(message.From),inner,true);name.Margin=new Padding(0,0,0,S(2));card.Controls.Add(name);card.Sender=name;}
-        var (quote,body)=MessageText.SplitQuote(message.Text);
+        var (quote,body)=MessageText.SplitQuote(message);
         if(quote.Length>0)AddQuote(card,quote,inner);
         if(message.FileName.Length==0)AddText(card,body,inner);
         // "Normal" is assumed here since the UI cannot see actual store type before a fetch

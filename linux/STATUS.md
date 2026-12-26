@@ -1,3 +1,5 @@
+2026-12-26: the shared C# engine changed for 3.3.1 (regular checks during continuous sending, presence kept
+during a save, quotes on files). The Linux app compiles with it (0 warnings, 0 errors) but was not run or packaged.
 2026-12-26: the shared C# engine changed again for 3.3 (queued messages, refused messages no longer hold
 back later ones). The Linux app compiles with it (0 warnings, 0 errors) but was not run or packaged and
 has no list of queued messages.

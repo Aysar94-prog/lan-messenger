@@ -83,7 +83,7 @@ public final class UiToolsInstrumentation extends Instrumentation {
       until(()->activity.engine()!=null&&activity.root!=null,"engine loads",60);engine=get(()->activity.engine());
       if(!engine.messages.isEmpty())throw new IllegalStateException("This installation already holds messages; refusing to seed it");
       ui(()->{seed();activity.lastSignature="";activity.render();});
-      if(!networkOnly){screens(Theme.LIGHT_MODE);screens(Theme.DARK_MODE);mode="";behaviour();shares();}
+      if(!networkOnly){screens(Theme.LIGHT_MODE);screens(Theme.DARK_MODE);mode="";behaviour();attachments();shares();}
       network();
       log.println("RESULT|"+passed+" checks");result.putString("stream","PASS: UI tools, "+passed+" checks\n");log.close();finish(Activity.RESULT_OK,result);
     }catch(Throwable failure){try{shot("failure");}catch(Throwable ignored){}if(log!=null){failure.printStackTrace(log);log.close();}StringWriter trace=new StringWriter();failure.printStackTrace(new PrintWriter(trace));result.putString("stream","FAIL: "+trace+"\n");finish(Activity.RESULT_CANCELED,result);}
@@ -105,7 +105,7 @@ public final class UiToolsInstrumentation extends Instrumentation {
     while(get(()->!activity.hasWindowFocus()))back();
     ui(()->activity.showChat(group));shot("9-group");
     ui(()->activity.showChat(sam));shot("10-unverified");
-    ui(()->{ShareReceiver.waiting=new ShareReceiver.Incoming("Shared text",null);activity.render();});node("Send text to");shot("11-share-picker");back();
+    ui(()->{ShareReceiver.waiting=new ShareReceiver.Incoming("Shared text",null);activity.render();});node("Send text to");shot("11-share-picker");back();check(ShareReceiver.waiting==null,"a cancelled share is not offered again");
     ui(()->WaitingUi.show(activity));node("To Office team");shot("11a-queued");choose("To Office team");node("can still pass it on");shot("11b-queued-item");while(get(()->!activity.hasWindowFocus()))back();
     ui(()->activity.verifyDevice());ui(()->activity.showPeople());ui(()->activity.createGroup());shot("12-new-group");while(get(()->!activity.hasWindowFocus()))back();
   }
@@ -124,11 +124,15 @@ public final class UiToolsInstrumentation extends Instrumentation {
     ui(()->Theme.apply(activity,Theme.SYSTEM));MainActivity before=activity;shell("cmd uimode night yes");until(()->activity.theme.dark&&!activity.isDestroyed(),"follows the system into dark",10);check(before==activity&&get(()->sara.equals(activity.selected)),"and stays in the same chat");shell("cmd uimode night no");until(()->!activity.theme.dark,"follows the system back to light",10);
     // Search result far back, reading window, and return to the end.
     ui(()->activity.showChat(lina));settle();List<PeerEngine.SearchHit> hits=engine.search(lina,"احمد",10);check(hits.size()==1&&hits.get(0).fromEnd==340,"old message found at its position");
-    ui(()->ChatSearch.open(activity,hits.get(0)));settle();
+    // What arrives between the search and the tap moves the result further back.
+    ui(()->{for(int i=0;i<30;i++)add(engine.id,lina,"Since the search "+i,0,"Seen");engine.save();activity.render();});settle();ui(()->ChatSearch.open(activity,hits.get(0)));settle();
     View found=get(()->text(activity.feed,"7731"));Rect visible=new Rect();check(found!=null&&get(()->found.getGlobalVisibleRect(visible))&&get(()->activity.feed.getChildCount())<60,"an old result opens on screen without drawing everything since");shot("14-old-result");
     int top=get(()->activity.scroll.getScrollY());ui(()->{add(lina,engine.id,"Arrived while reading",0,"Received");engine.save();activity.render();});settle();
     check(get(()->activity.scroll.getScrollY())==top&&get(()->text(activity.feed,"7731"))!=null&&get(()->activity.unseenBelow)==1,"a new message does not move the page being read");
-    ui(()->ChatFeed.jumpToLatest(activity));settle();check(get(()->ChatFeed.atBottom(activity)&&text(activity.feed,"Arrived while reading")!=null&&activity.jumpLatest.getVisibility()==View.GONE),"jump returns to the newest message");
+    check(engine.unread(lina)==1,"and stays unread while it is out of sight");theme(Theme.LIGHT_MODE);theme(Theme.DARK_MODE);settle();check(get(()->activity.unseenBelow)==1&&engine.unread(lina)==1,"also after the theme changes");
+    ui(()->ChatFeed.jumpToLatest(activity));settle();check(get(()->ChatFeed.atBottom(activity)&&text(activity.feed,"Arrived while reading")!=null&&activity.jumpLatest.getVisibility()==View.GONE),"jump returns to the newest message");check(engine.unread(lina)==0,"which is read now");
+    PeerEngine.SearchHit removed=engine.search(lina,"Older message number 100",1).get(0);engine.deleteMessage(removed.message.from,removed.message.id);ui(()->{activity.render();ChatSearch.open(activity,removed);});settle();check(get(()->activity.skipNewest==0&&ChatFeed.atBottom(activity)),"a result deleted meanwhile leaves the page where it was");
+    check(MessageBody.linkEnd("https://x.y/a_b_",0,16)==16&&MessageBody.linkEnd("https://x.y/a_(b)).",0,19)==17,"a link keeps its last underscore and its own bracket");
     ui(()->activity.scroll.scrollTo(0,0));settle();ui(()->ChatFeed.loadEarlier(activity));settle();check(get(()->activity.scroll.getScrollY())>0,"earlier messages load above the current position");
     // List: filter, pin, mute.
     ui(()->activity.showPeople());settle();check(get(()->!(activity.getCurrentFocus() instanceof EditText)),"the filter does not take focus");
@@ -142,14 +146,33 @@ public final class UiToolsInstrumentation extends Instrumentation {
     View words=get(()->text(activity.feed,"Thanks"));tap(words,true);Thread.sleep(600);check(get(()->((TextView)words).hasSelection()),"long-pressing text still selects it");shot("17-text-selection");back();
   }
 
+  static void write(File file,byte[] data)throws IOException{try(FileOutputStream stream=new FileOutputStream(file)){stream.write(data);}}
+  File[] prepared(){return activity.getCacheDir().listFiles((dir,name)->name.startsWith("attachment-"));}
+  // A file that takes long to read: nothing leaves without it, and only the last choice counts.
+  void attachments()throws Exception{
+    File slow=new File(activity.getCacheDir(),"slow.bin"),original=new File(activity.getCacheDir(),"original.bin"),old=new File(activity.getCacheDir(),"picked.png");slow.delete();android.system.Os.mkfifo(slow.getPath(),0600);
+    ui(()->activity.showChat(sara));settle();AttachmentFlow.prepareAttachment(activity,sara,"old.png",Uri.fromFile(old),old.length(),null);settle();int before=engine.messages.size();
+    ui(()->{AttachmentFlow.choose(activity,sara,Uri.fromFile(slow),false);activity.composer.setText("words for the new file");activity.send.performClick();});settle();
+    check(get(()->activity.pendingAttachmentUri==null&&text(activity.attachmentDraft,"Preparing file")!=null&&activity.composer.getText().toString().equals("words for the new file"))&&engine.messages.size()==before,"words for a new file do not leave with the file before it");
+    theme(Theme.LIGHT_MODE);settle();check(get(()->activity.preparingAttachment&&text(activity.attachmentDraft,"Preparing file")!=null),"a theme change keeps the file being prepared");shot("13a-preparing");
+    byte[] content=picture(320,200);write(slow,content);until(()->activity.pendingAttachmentUri!=null&&activity.pendingAttachmentSize==content.length&&!activity.preparingAttachment,"the new file is ready once it is read",15);
+    write(original,new byte[]{1,2,3});ui(()->AttachmentFlow.choose(activity,sara,Uri.fromFile(original),false));until(()->activity.pendingAttachmentUri!=null&&activity.pendingAttachmentSize==3,"another choice replaces it",15);write(original,new byte[]{9,9,9,9});
+    try(InputStream in=activity.getContentResolver().openInputStream(get(()->activity.pendingAttachmentUri))){check(Arrays.equals(AttachmentFlow.readLimited(in),new byte[]{1,2,3}),"what is sent is what was chosen, not what the original became");}
+    ui(()->{AttachmentFlow.choose(activity,sara,Uri.fromFile(slow),false);AttachmentFlow.choose(activity,sara,Uri.fromFile(original),false);});until(()->activity.pendingAttachmentUri!=null,"the later choice is ready first",15);try{write(slow,content);}catch(IOException closed){}Thread.sleep(700);check(get(()->activity.pendingAttachmentSize)==4,"an earlier choice that ends later is dropped");
+    ui(()->{AttachmentFlow.choose(activity,sara,Uri.fromFile(slow),false);((Button)text(activity.attachmentDraft,"Cancel")).performClick();});try{write(slow,content);}catch(IOException closed){}Thread.sleep(700);
+    check(get(()->activity.pendingAttachmentUri==null&&!activity.preparingAttachment&&activity.attachmentDraft.getChildCount()==0)&&prepared().length==0,"a cancelled file does not come back and leaves no copy");
+    ui(()->{AttachmentFlow.choose(activity,sara,Uri.fromFile(slow),false);activity.showChat(lina);});try{write(slow,content);}catch(IOException closed){}Thread.sleep(700);check(get(()->activity.pendingAttachmentUri==null&&!activity.preparingAttachment)&&prepared().length==0,"leaving the chat cancels it too");
+    ui(()->{activity.showChat(sara);activity.composer.setText("");});slow.delete();original.delete();
+  }
+
   // The count on the people screen opens the list; one message goes back to its chat, the rest go.
   void queued()throws Exception{
     ui(()->activity.showPeople());settle();check(get(()->activity.status.getText().toString().contains("2 queued")),"the status line counts messages, not recipients");
     check(get(()->{
       WaitingMessages.Item one=null;for(WaitingMessages.Item w:WaitingMessages.list(engine))if(w.conversation.equals(sam))one=w;
       activity.sendBusy=true;String busy=WaitingUi.problem(activity,one);activity.sendBusy=false;activity.replies.put(sam,"> x: y");String reply=WaitingUi.problem(activity,one);activity.replies.remove(sam);
-      activity.pendingAttachmentUri=android.net.Uri.EMPTY;String file=WaitingUi.problem(activity,one);activity.pendingAttachmentUri=null;
-      return busy.contains("still being prepared")&&reply.contains("unsent reply")&&file.contains("unsent file")&&WaitingUi.problem(activity,one)==null;
+      activity.pendingAttachmentUri=android.net.Uri.EMPTY;String file=WaitingUi.problem(activity,one);activity.pendingAttachmentUri=null;activity.preparingAttachment=true;String preparing=WaitingUi.problem(activity,one);activity.preparingAttachment=false;
+      return preparing.contains("unsent file")&&busy.contains("still being prepared")&&reply.contains("unsent reply")&&file.contains("unsent file")&&WaitingUi.problem(activity,one)==null;
     }),"nothing is taken back into a message box that is in use");
     tap(get(()->activity.status),false);node("Sam: not verified");node("1 of 3 have it");check(true,"the list says who each message waits for");
     choose("To Sam");node("Sam has not received it");choose("Take back to edit");
@@ -173,7 +196,9 @@ public final class UiToolsInstrumentation extends Instrumentation {
     until(()->{List<PeerEngine.Message> sent=engine.messages(lina);PeerEngine.Message last=sent.get(sent.size()-1);return last.fileName.equals("printer.png")&&last.status.equals("Queued")&&!last.id.equals(image.id)&&engine.hasAttachment(last);},"forward queues a copy for the chosen contact",15);
     MessageActions.cleanShared(context,0);tap(described("Open printer.png"),true);choose("Share");until(()->{File[] copies=new File(context.getCacheDir(),"shared").listFiles();return copies!=null&&copies.length==1&&new File(copies[0],"printer.png").length()==image.fileSize;},"share prepares one readable copy",15);until(()->!activity.hasWindowFocus(),"the system share sheet opens",30);Thread.sleep(5000);shot("17b-share-sheet");
     for(int i=0;i<5&&!get(()->activity.active&&activity.hasWindowFocus());i++){shell("input keyevent 4");settle();}
-    MessageActions.cleanShared(context,0);
+    File copy=MessageActions.sharedFolder(context,image);check(copy.isDirectory(),"the shared copy belongs to its message");tap(described("Open printer.png"),true);choose("Delete for me");choose("DELETE");until(()->!copy.exists()&&!engine.retained(image),"deleting the message removes the shared copy",15);
+    // Two contacts with one name, wherever a recipient is chosen.
+    PeerEngine.Peer twin=peer("Sara",true,true);boolean[] cancelled={false};ui(()->MessageActions.chooseConversation(activity,"Who",chosen->{},()->cancelled[0]=true));node("Sara · "+sara.substring(0,8));node("Sara · "+twin.id.substring(0,8));check(true,"contacts with one name can be told apart");shot("17c-same-name");back();check(cancelled[0],"leaving the list is reported");engine.peers.remove(twin.id);
     for(String bad:new String[]{"file:///data/data/"+context.getPackageName()+"/files/state.txt","content://"+context.getPackageName()+".camera/capture/camera-1.jpg","content://0@"+context.getPackageName()+".camera/shared/a/b","http://example.com/a"})check(!ShareReceiver.acceptable(context,Uri.parse(bad)),"refuses "+Uri.parse(bad).getScheme()+" "+Uri.parse(bad).getAuthority());
     check(ShareReceiver.acceptable(context,Uri.parse("content://media/external/images/media/1")),"accepts another app's provider");
     ui(()->activity.showPeople());int before=engine.messages.size();
@@ -189,6 +214,12 @@ public final class UiToolsInstrumentation extends Instrumentation {
     try(InputStream in=context.getContentResolver().openInputStream(shared)){check(in.read()==5&&"image/png".equals(context.getContentResolver().getType(shared)),"shared copy opens with its type");}
     for(String[] bad:new String[][]{{"w",shared.toString()},{"r","content://"+context.getPackageName()+".camera/shared/"+id+"/..%2F..%2Fpicked.png"},{"r","content://"+context.getPackageName()+".camera/shared/..%2F..%2Ffiles/state.txt"}})try{context.getContentResolver().openFileDescriptor(Uri.parse(bad[1]),bad[0]).close();throw new AssertionError("provider opened "+bad[1]);}catch(FileNotFoundException expected){passed++;}
     MessageActions.cleanShared(context,0);check(!folder.exists(),"shared copies are cleaned");
+    // A share waits for a send in progress, gives way to a newer one, and survives a new Activity.
+    ui(()->{activity.showPeople();activity.sendBusy=true;ShareReceiver.waiting=new ShareReceiver.Incoming("first words",null);activity.render();});settle();check(get(()->ShareReceiver.waiting!=null&&(activity.sharePicker==null||!activity.sharePicker.isShowing())),"a share waits while a message is being prepared");
+    ui(()->{activity.sendBusy=false;activity.render();});node("Send text to");ui(()->{ShareReceiver.waiting=new ShareReceiver.Incoming("second words",null);activity.render();});settle();node("Send text to");
+    ActivityMonitor monitor=addMonitor(MainActivity.class.getName(),null,false);ui(()->activity.recreate());activity=(MainActivity)monitor.waitForActivityWithTimeout(20000);removeMonitor(monitor);check(activity!=null,"the screen is created again");
+    until(()->activity.engine()!=null&&activity.root!=null,"and loads",60);engine=get(()->activity.engine());node("Send text to");choose("Lina Haddad");
+    until(()->lina.equals(activity.selected)&&activity.composer.getText().toString().equals("second words")&&ShareReceiver.waiting==null,"the newest share is offered again and arrives once",10);settle();check(get(()->activity.hasWindowFocus()),"with no other question left open");ui(()->activity.composer.setText(""));
   }
 
   void network()throws Exception{
@@ -201,10 +232,12 @@ public final class UiToolsInstrumentation extends Instrumentation {
       PeerEngine.Message question=engine.messages(peer.id).get(0);ui(()->{activity.replies.put(peer.id,MessageText.quoteLine(engine.displayName(peer.id),question));MessageActions.renderReply(activity);activity.composer.setText("Answer");activity.send.performClick();});
       until(()->peer.messages(engine.id).size()==2,"the reply is delivered",20);check(peer.messages(engine.id).get(1).text.equals("> Loopback: Question from the other device\nAnswer"),"the reply travels as ordinary quoted text");check(get(()->activity.replies.isEmpty()&&activity.composer.length()==0),"the reply is cleared once stored");shot("20-live-reply");
       until(()->engine.messages(peer.id).get(1).status.equals("Seen")||engine.messages(peer.id).get(1).status.equals("Delivered"),"delivery state returns",20);
+      File note=new File(context.getCacheDir(),"note.bin");write(note,new byte[]{4,5,6});AttachmentFlow.prepareAttachment(activity,peer.id,"note.bin",Uri.fromFile(note),3,null);settle();ui(()->{activity.replies.put(peer.id,"> Loopback: Question");MessageActions.renderReply(activity);activity.send.performClick();});
+      until(()->peer.messages(engine.id).size()==3,"a file without words is delivered",20);check(peer.messages(engine.id).get(2).text.equals("> Loopback: Question")&&get(()->activity.replies.isEmpty()&&text(activity.feed,"> Loopback")==null&&text(activity.feed,"note.bin")!=null),"and takes the quote it answers with it");shot("21-file-reply");note.delete();
       // Muted conversations arrive without a notification.
       NotificationManager notices=context.getSystemService(NotificationManager.class);shell("input keyevent KEYCODE_HOME");settle();int start=messageNotices(notices);
-      peer.queue(engine.id,"not muted");until(()->engine.messages(peer.id).size()==3,"arrives in the background",20);Thread.sleep(500);check(messageNotices(notices)==start+1,"a normal conversation notifies");
-      ConversationPrefs.set(context,ConversationPrefs.MUTED,peer.id,true);peer.queue(engine.id,"muted");until(()->engine.messages(peer.id).size()==4,"a muted message arrives",20);Thread.sleep(500);int shown=messageNotices(notices),unread=engine.conversationSummaries().get(peer.id).unread;check(shown==start+1,"muted: no notification ("+start+" then "+shown+")");check(unread==2,"muted: still unread ("+unread+")");
+      peer.queue(engine.id,"not muted");until(()->engine.messages(peer.id).size()==4,"arrives in the background",20);Thread.sleep(500);check(messageNotices(notices)==start+1,"a normal conversation notifies");
+      ConversationPrefs.set(context,ConversationPrefs.MUTED,peer.id,true);peer.queue(engine.id,"muted");until(()->engine.messages(peer.id).size()==5,"a muted message arrives",20);Thread.sleep(500);int shown=messageNotices(notices),unread=engine.conversationSummaries().get(peer.id).unread;check(shown==start+1,"muted: no notification ("+start+" then "+shown+")");check(unread==2,"muted: still unread ("+unread+")");
     }finally{ui(()->activity.setConnection(false));PeerEngine.deleteRecursively(root);}
   }
   static int messageNotices(NotificationManager manager){int count=0;for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications())if((n.getNotification().flags&Notification.FLAG_GROUP_SUMMARY)==0&&"messages".equals(n.getNotification().getChannelId()))count++;return count;}

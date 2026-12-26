@@ -3,8 +3,8 @@ param(
   [string]$JdkRoot = 'C:\Program Files (x86)\Android\openjdk\jdk-17.0.14',
   [string]$OutputDir = (Join-Path $PSScriptRoot '..\..\outputs\.build\android-release'), # Move to outputs\new once validated.
   [string]$BuildRoot = (Join-Path $PSScriptRoot '..\..\outputs\.build\android-voice'),
-  [string]$VersionName = '3.3',
-  [int]$VersionCode = 110,
+  [string]$VersionName = '3.3.1',
+  [int]$VersionCode = 111,
   # Distinguishes a voice build from a release build of the same version, so a release artifact
   # can never be clobbered by a voice validation build.
   [string]$ApkSuffix = '-voice-dev',

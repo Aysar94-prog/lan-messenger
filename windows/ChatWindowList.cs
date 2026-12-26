@@ -19,7 +19,7 @@ sealed partial class ChatWindow
     string PreviewText(PeerEngine.Message m)
     {
         if(CallLogMarker.TryParse(m.FileName) is {} call)return call.Connected?"Call · "+FormatCallDuration(call.DurationMs):call.IsCaller?"Call · no answer":"Missed call";
-        var caption=MessageText.SplitQuote(m.Text).Body.Trim();
+        var caption=MessageText.SplitQuote(m).Body.Trim();
         var text=PeerEngine.IsImageAttachment(m)?caption.Length>0?"Photo · "+MessageText.Excerpt(m with{FileName=""}):"Photo":MessageText.Excerpt(m);
         return m.From==engine.Id?"You: "+text:m.GroupId.Length>0?engine.DisplayName(m.From)+": "+text:text;
     }
@@ -47,7 +47,8 @@ sealed partial class ChatWindow
             foreach(var img in avatarCache.Values)img.Dispose();avatarCache.Clear();
             foreach(var p in peers)if(p.ReceivedAvatarHash.Length>0)try{var raw=engine.PeerAvatar(p.Id);if(raw!=null){var img=TryImageThumbnail(raw,96,96);if(img!=null)avatarCache[p.Id]=img;}}catch{}
         }
-        var entries=BuildContacts(peers,groups);var signature=string.Join("|",entries.Select(e=>$"{e.Id}:{e.Name}:{e.Detail}:{e.Unread}:{e.Online}:{e.Time}:{e.Pinned}:{e.Muted}:{e.Attention}"));
+        // Starts with the count, so an empty list still differs from "draw it again" (an empty signature).
+        var entries=BuildContacts(peers,groups);var signature=entries.Length+"|"+string.Join("|",entries.Select(e=>$"{e.Id}:{e.Name}:{e.Detail}:{e.Unread}:{e.Online}:{e.Time}:{e.Pinned}:{e.Muted}:{e.Attention}"));
         if(signature!=lastContacts){
             rendering=true;
             try{
@@ -86,13 +87,17 @@ sealed partial class ChatWindow
         TextRenderer.DrawText(g,item.Detail,Theme.Font(9.5f),new Rectangle(left,r.Y+S(35),detailRight-left,S(22)),item.Attention?Theme.Warning:Theme.Muted,line|(MessageText.IsRightToLeft(item.Detail)?TextFormatFlags.RightToLeft|TextFormatFlags.Right:0));
         buffer.Render(e.Graphics);
     }
-    // A plain name-and-picture row for the small windows that pick a conversation.
+    // A plain name-and-picture row for the small windows that pick a conversation. The short id of a
+    // name that occurs twice has its own line, where a long name cannot push it out of sight.
     void DrawPerson(ListBox list,DrawItemEventArgs e)
     {
         if(e.Index<0||e.Index>=list.Items.Count||e.Bounds.Width<=0||e.Bounds.Height<=0)return;
         var item=(ContactItem)list.Items[e.Index];var r=e.Bounds;using var buffer=BufferedGraphicsManager.Current.Allocate(e.Graphics,r);var g=buffer.Graphics;g.Clear((e.State&DrawItemState.Selected)!=0?Theme.Selected:list.BackColor);g.SmoothingMode=SmoothingMode.AntiAlias;
         int size=S(34);var avatar=new Rectangle(r.X+S(10),r.Y+(r.Height-size)/2,size,size);DrawAvatar(g,avatar,item.Id,item.Name,item.Group);
-        TextRenderer.DrawText(g,item.Name,Theme.Font(10.5f),new Rectangle(avatar.Right+S(12),r.Y,r.Right-avatar.Right-S(20),r.Height),Theme.Ink,TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
+        const TextFormatFlags line=TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine;
+        var suffix=" · "+item.Id[..Math.Min(8,item.Id.Length)];bool twin=item.Name.EndsWith(suffix,StringComparison.Ordinal);var area=new Rectangle(avatar.Right+S(12),r.Y,r.Right-avatar.Right-S(20),r.Height);
+        if(twin){TextRenderer.DrawText(g,"Device ID "+suffix[3..],Theme.Font(8.5f),new Rectangle(area.X,r.Y+S(25),area.Width,S(18)),Theme.Muted,line);area=new Rectangle(area.X,r.Y+S(4),area.Width,S(22));}
+        TextRenderer.DrawText(g,twin?item.Name[..^suffix.Length]:item.Name,Theme.Font(10.5f),area,Theme.Ink,line);
         buffer.Render(e.Graphics);
     }
     void DrawAvatar(Graphics g,Rectangle area,string id,string name,bool group,Image? own=null)

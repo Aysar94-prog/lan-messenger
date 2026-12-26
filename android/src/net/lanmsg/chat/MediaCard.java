@@ -182,18 +182,19 @@ final class MediaCard {
     File tmp = File.createTempFile("video-", ".part", activity.getCacheDir());
     try (OutputStream out = new FileOutputStream(tmp)) { e.readAttachmentStream(m, out, null); }
     if (!tmp.renameTo(file)) { tmp.delete(); if (!file.exists()) throw new IOException("Cannot prepare video"); }
+    if (!e.retained(m)) { file.delete(); throw new IOException("This message was deleted."); }
     return file;
   }
 
   private static File decryptedName(MainActivity activity, PeerEngine.Message m) { return new File(activity.getCacheDir(), "video-" + m.id + "-" + Math.abs(m.fileHash.hashCode()) + ".tmp"); }
 
   // A deleted message must not live on as a readable copy in the cache.
-  static void forgetFiles(MainActivity activity, PeerEngine.Message m) { if (PeerEngine.isVideoAttachment(m)) decryptedName(activity, m).delete(); }
+  static void forgetFiles(MainActivity activity, PeerEngine.Message m) { if (PeerEngine.isVideoAttachment(m)) decryptedName(activity, m).delete(); if (!m.fileName.isEmpty()) PeerEngine.deleteRecursively(MessageActions.sharedFolder(activity, m)); }
   static void forgetThumbnails(MainActivity activity, PeerEngine.Message m) { String key = m.from + "/" + m.id + "/" + m.fileHash; activity.thumbnailCache.remove(key); activity.thumbnailCache.remove("video-thumb/" + key); activity.liveThumbnails.remove(key); }
   /** After clearing or deleting a whole conversation. Anything still in use is made again on demand. */
   static void forgetAll(MainActivity activity) {
     activity.thumbnailCache.evictAll();
-    new Thread(() -> { File[] cached = activity.getCacheDir().listFiles((dir, name) -> name.startsWith("video-")); if (cached != null) for (File file : cached) file.delete(); }, "lan-cache-clean").start();
+    new Thread(() -> { File[] cached = activity.getCacheDir().listFiles((dir, name) -> name.startsWith("video-")); if (cached != null) for (File file : cached) file.delete(); MessageActions.cleanShared(activity, 0); }, "lan-cache-clean").start();
   }
 
   private static void toggleInline(MainActivity activity, FrameLayout holder, View playDisc, ImageView image, PeerEngine.Message m, int maxBubble, int height, InlineVideo state, TextView timeLabel, SeekBar seekBar) {

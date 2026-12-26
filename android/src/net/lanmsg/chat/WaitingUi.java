@@ -83,7 +83,7 @@ final class WaitingUi {
     String chat=activity.selected;String[] back=chat==null||activity.composer==null||activity.sendBusy?null:recovered.get(chat);if(back==null)return;
     String started=activity.composer.getText().toString();boolean empty=started.trim().isEmpty();
     // Checked again here: a file or a reply may have arrived since the message was taken back.
-    if(activity.pendingAttachmentUri!=null||activity.replies.containsKey(chat)||!empty&&started.length()+back[1].length()+back[0].length()+4>MessageText.MAX_LENGTH){Toast.makeText(activity,"The message you took back is kept. Send or clear what is in the message box, then open this chat again.",Toast.LENGTH_LONG).show();return;}
+    if(activity.pendingAttachmentUri!=null||activity.preparingAttachment||activity.replies.containsKey(chat)||!empty&&started.length()+back[1].length()+back[0].length()+4>MessageText.MAX_LENGTH){Toast.makeText(activity,"The message you took back is kept. Send or clear what is in the message box, then open this chat again.",Toast.LENGTH_LONG).show();return;}
     recovered.remove(chat);activity.composer.setText(empty?back[1]:started+"\n"+back[1]);activity.composer.setSelection(activity.composer.length());
     if(!back[0].isEmpty()){activity.replies.put(chat,"> "+back[0]);MessageActions.renderReply(activity);}
     activity.composer.requestFocus();
@@ -94,7 +94,7 @@ final class WaitingUi {
   static String problem(MainActivity activity,WaitingMessages.Item item){
     if(activity.sendBusy)return "Another message is still being prepared. Try again when it is done.";
     if(recovered.containsKey(item.conversation))return "A message you took back is still waiting for this chat. Open the chat first.";
-    if(activity.pendingAttachmentUri!=null)return "There is an unsent file in the message box. Send or remove it first.";
+    if(activity.pendingAttachmentUri!=null||activity.preparingAttachment)return "There is an unsent file in the message box. Send or remove it first.";
     if(activity.replies.containsKey(item.conversation))return "There is an unsent reply in that chat. Send or cancel it first.";
     String[] parts=MessageText.splitQuote(item.message.text);
     String draft=activity.composer!=null&&item.conversation.equals(activity.selected)?activity.composer.getText().toString():activity.drafts.get(item.conversation);

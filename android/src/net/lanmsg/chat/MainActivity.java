@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
   final Map<String,String> replies=new HashMap<>(); LinearLayout replyBar;
   // Position in the open conversation: how many of the newest messages are left out while reading
   // around an old search result, the message to scroll to next, and what arrived below meanwhile.
-  int skipNewest,unseenBelow,lastTotal=-1; String focusMessage; Button jumpLatest;
+  int skipNewest,unseenBelow,lastTotal=-1; String focusMessage,feedConversation; Button jumpLatest;
   // A scroll to the newest message is on its way, so another redraw before it must still count as "at the end".
   boolean stickToEnd;
   // ── Voice calls (A08-A10) ──
@@ -70,7 +70,10 @@ public class MainActivity extends Activity {
   String selected=null,lastSignature="",attachmentTarget=null,pendingOpen=null,pendingAttachmentName="",pendingAttachmentTarget=null; Uri cameraUri; File cameraFile; PeerEngine.Message exportMessage; boolean active; final Map<String,String> drafts=new HashMap<>();
   // The picked attachment's Uri and size, not its bytes — a 1 GB attachment is never fully read
   // into memory just to sit in the compose draft; it's streamed only once actually queued to send.
-  Uri pendingAttachmentUri; long pendingAttachmentSize; File pendingCameraFile; boolean pendingFast,sendBusy;
+  Uri pendingAttachmentUri; long pendingAttachmentSize; File pendingCameraFile,sendingFile; boolean pendingFast,sendBusy,preparingAttachment;
+  // Counts choices, so a file that was still being prepared when another was chosen is dropped.
+  volatile int attachmentTurn;
+  AlertDialog sharePicker; ShareReceiver.Incoming sharePickerFor;
   // Voice Messages (Phase 1 / Android), A04: one recorder app-wide, matching the shared
   // one-recorder rule. See VoiceUi.java for the actual logic; these fields are just state.
   String recordingDraftId,recordingConversation; VoiceRecorder activeRecorder; VoiceDraftWriter activeWriter;
@@ -226,7 +229,7 @@ public class MainActivity extends Activity {
     // the read instead of flashing unfiltered rows and then hiding them. Reading preferences
     // touches disk, so it stays off the UI thread. The saved Online request starts the service
     // after the first render; an Offline request binds locally without starting networking.
-    new Thread(()->{final boolean offlineValue=PeopleListView.readShowOffline(this);final boolean hideGroupsValue=PeopleListView.readHideGroups(this);final int themeValue=Theme.read(this);ConversationPrefs.read(this,ConversationPrefs.PINNED);MessageActions.cleanShared(this,3600_000);final boolean online=getSharedPreferences("lan_messenger_connection",MODE_PRIVATE).getBoolean("default_online",true);ui.post(()->{if(isDestroyed())return;showOffline=offlineValue;hideGroups=hideGroupsValue;Theme.apply(this,themeValue);showPeople();bindService(new Intent(this,MessengerService.class),serviceConnection,BIND_AUTO_CREATE);if(online)startConnection();});},"lan-ui-preference").start();
+    new Thread(()->{final boolean offlineValue=PeopleListView.readShowOffline(this);final boolean hideGroupsValue=PeopleListView.readHideGroups(this);final int themeValue=Theme.read(this);ConversationPrefs.read(this,ConversationPrefs.PINNED);MessageActions.cleanShared(this,3600_000);AttachmentFlow.cleanDrafts(this,3600_000);final boolean online=getSharedPreferences("lan_messenger_connection",MODE_PRIVATE).getBoolean("default_online",true);ui.post(()->{if(isDestroyed())return;showOffline=offlineValue;hideGroups=hideGroupsValue;Theme.apply(this,themeValue);showPeople();bindService(new Intent(this,MessengerService.class),serviceConnection,BIND_AUTO_CREATE);if(online)startConnection();});},"lan-ui-preference").start();
     requestNotificationPermissionOnce();}
 
   /** Whether this device may post notifications.  False on Android 13+ when POST_NOTIFICATIONS is
@@ -284,8 +287,9 @@ public class MainActivity extends Activity {
   void tooLong(int length){Toast.makeText(this,"With the quote this is "+length+" characters. Messages hold up to "+MessageText.MAX_LENGTH+": shorten it or cancel the reply.",Toast.LENGTH_LONG).show();}
   /** The quote goes away only once a message carrying it is stored; a failed send keeps it. */
   void replySent(String conversation,String quote,String sent){if(quote==null||sent.isEmpty()||!quote.equals(replies.get(conversation)))return;replies.remove(conversation);if(conversation.equals(selected))MessageActions.renderReply(this);}
+  void markRead(){PeerEngine e=engine();if(e!=null&&selected!=null)try{e.markRead(selected);}catch(Exception ignored){}}
   void saveDraft(){if(selected!=null&&composer!=null)drafts.put(selected,composer.getText().toString());}
-  void showPeople(){saveDraft();if(recordingConversation!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);AttachmentFlow.clearPendingAttachment(this);leaveHistory();selected=null;composer=null;replyBar=null;jumpLatest=null;lastSignature="";frame();
+  void showPeople(){saveDraft();if(recordingConversation!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);AttachmentFlow.clearPendingAttachment(this);leaveHistory();selected=null;feedConversation=null;composer=null;replyBar=null;jumpLatest=null;lastSignature="";frame();
     LinearLayout headerBar=new LinearLayout(this);headerBar.setOrientation(LinearLayout.HORIZONTAL);headerBar.setGravity(android.view.Gravity.CENTER_VERTICAL);headerBar.setBackgroundColor(theme.header);headerBar.setPadding(dp(18),dp(14),dp(18),dp(14));
     TextView title=label("LAN Messenger",20);title.setTypeface(null,Typeface.BOLD);title.setTextColor(Color.WHITE);title.setPadding(0,0,0,0);headerBar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button menuButton=PeopleListView.barButton(this,"☰",20);menuButton.setContentDescription("Menu");menuButton.setOnClickListener(v->PeopleListView.openMenu(this));headerBar.addView(menuButton);
@@ -403,9 +407,10 @@ public class MainActivity extends Activity {
     actionRow.addView(send,sendParams);root.addView(actionRow);
     send.setOnClickListener(v->{
       PeerEngine e=engine();if(e==null){Toast.makeText(this,"Local messages are still loading.",Toast.LENGTH_SHORT).show();return;}
+      if(preparingAttachment){Toast.makeText(this,"Wait until the file is ready, or cancel it.",Toast.LENGTH_SHORT).show();return;}
       if(pendingAttachmentUri==null&&composer.getText().toString().trim().isEmpty())return;
-      String target=selected,quote=replies.get(target),caption=MessageText.reply(quote,composer.getText().toString());if(caption.length()>MessageText.MAX_LENGTH){tooLong(caption.length());return;}Uri uri=pendingAttachmentUri;long size=pendingAttachmentSize;String name=pendingAttachmentName;File cameraFile2=pendingCameraFile;boolean fastMode=pendingFast;
-      sendBusy=true;send.setEnabled(false);composer.setEnabled(false);
+      String target=selected,quote=replies.get(target),caption=MessageText.reply(quote,composer.getText().toString(),pendingAttachmentUri!=null);if(caption.length()>MessageText.MAX_LENGTH){tooLong(caption.length());return;}Uri uri=pendingAttachmentUri;long size=pendingAttachmentSize;String name=pendingAttachmentName;File cameraFile2=pendingCameraFile;boolean fastMode=pendingFast;
+      sendBusy=true;sendingFile=cameraFile2;send.setEnabled(false);composer.setEnabled(false);
       // Runs the actual encrypt+store (and, for a large file, real work) off the UI thread — this
       // used to happen synchronously in this click listener, which could freeze the app or trigger
       // an ANR on a large attachment.
@@ -418,9 +423,9 @@ public class MainActivity extends Activity {
             }
             if(cameraFile2!=null)cameraFile2.delete();
           }else e.queueLocal(target,caption);
-          ui.post(()->{drafts.remove(target);replySent(target,quote,caption);if(target.equals(selected)){composer.setText("");leaveHistory();stickToEnd=true;}if(uri==pendingAttachmentUri)AttachmentFlow.clearPendingAttachment(this);sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);lastSignature="";render();});
+          ui.post(()->{drafts.remove(target);replySent(target,quote,caption);if(target.equals(selected)){composer.setText("");leaveHistory();stickToEnd=true;}sendingFile=null;if(uri!=null&&uri==pendingAttachmentUri)AttachmentFlow.clearPendingAttachment(this);sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);lastSignature="";render();});
           if(uri==null)try{e.flush();}catch(Exception ignored){}
-        }catch(Exception error){ui.post(()->{sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);problem(error);});}
+        }catch(Exception error){ui.post(()->{sendingFile=null;if(cameraFile2!=null&&cameraFile2!=pendingCameraFile)cameraFile2.delete();sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);problem(error);if(ShareReceiver.waiting!=null)render();});}
       },"lan-send").start();
     });AttachmentFlow.renderPendingAttachment(this);VoiceUi.renderVoicePanel(this);refreshSendIcon();render();WaitingUi.restore(this);
     // The header is now a single always-compact bar, so keyboard-open only needs to hide the group
@@ -460,9 +465,9 @@ public class MainActivity extends Activity {
       transferProgressWiredFor=e;
     }
     updateProgressLabels(e);
-    if(pendingOpen!=null){String target=pendingOpen;pendingOpen=null;showChat(target);return;}
+    // Opened from a notification: at the newest message, even when an old result was on screen.
+    if(pendingOpen!=null){String target=pendingOpen;pendingOpen=null;if(target.equals(selected)){leaveHistory();unseenBelow=0;}showChat(target);return;}
     if(ShareReceiver.waiting!=null)ui.post(()->ShareReceiver.offer(this));
-    if(selected!=null)try{e.markRead(selected);}catch(Exception ignored){}
     List<PeerEngine.Peer> people=e.peers();Collections.sort(people,(a,b)->a.online()==b.online()?a.name.compareToIgnoreCase(b.name):(a.online()?-1:1));int online=0;if("Online".equals(host.state))for(PeerEngine.Peer p:people)if(p.online())online++;WaitingUi.status(this,status,(host.problem.isEmpty()?(e.directOnly()&&"Online".equals(host.state)?"Direct connections":host.state):host.state+" · "+host.problem)+" · "+online+" online · ",WaitingMessages.count(e)," · "+e.name);
     if(selected==null&&ownPictureWaiting){showPeople();return;}
     if(selected==null){PeopleListView.render(this,e,people,online);return;}
@@ -476,7 +481,7 @@ public class MainActivity extends Activity {
   // either one alone can make the difference between "nothing to send" and "something to send".
   void refreshSendIcon(){
     if(send==null)return;
-    boolean hasContent=pendingAttachmentUri!=null||(composer!=null&&!composer.getText().toString().trim().isEmpty());
+    boolean hasContent=pendingAttachmentUri!=null||preparingAttachment||(composer!=null&&!composer.getText().toString().trim().isEmpty());
     send.setText(hasContent?"➤":"👍");
     send.setContentDescription(hasContent?"Send message":"Nothing to send yet");
   }
@@ -988,7 +993,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("Delete app data?")
       .setMessage("Permanently remove every conversation, contact, group and downloaded file on this device. Your profile name and picture are kept. This cannot be undone.")
       .setNegativeButton("Cancel",null)
-       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();MediaCard.forgetAll(this);ConversationPrefs.clear(this);drafts.clear();replies.clear();WaitingUi.recovered.clear();filterText="";selected=null;showPeople();}catch(Exception error){problem(error);}})
+       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();AttachmentFlow.clearPendingAttachment(this);MediaCard.forgetAll(this);new Thread(()->AttachmentFlow.cleanDrafts(this,0),"lan-draft-clean").start();ConversationPrefs.clear(this);drafts.clear();replies.clear();WaitingUi.recovered.clear();filterText="";selected=null;showPeople();}catch(Exception error){problem(error);}})
       .show();
   }
   void showMembers(){
@@ -1025,6 +1030,7 @@ public class MainActivity extends Activity {
   }
   void problem(Exception error){Toast.makeText(this,error.getMessage()==null?"Operation failed":error.getMessage(),Toast.LENGTH_LONG).show();}
    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK){if((request==44||request==48)&&cameraFile!=null)cameraFile.delete();return;}final Uri uri=data==null?null:data.getData();final PeerEngine e=engine();if(e==null){Toast.makeText(this,"Local messages are still loading.",Toast.LENGTH_LONG).show();return;}
+    if((request==41||request==42||request==46)&&uri!=null){if(attachmentTarget!=null&&attachmentTarget.equals(selected))AttachmentFlow.choose(this,attachmentTarget,uri,request==46);return;}
     final String target=attachmentTarget;final PeerEngine.Message exporting=exportMessage;final File captured=cameraFile;
     new Thread(()->{try{
       if(request==47&&exporting!=null&&uri!=null){
@@ -1039,9 +1045,6 @@ public class MainActivity extends Activity {
           e.readAttachmentStream(exporting,out,(done,tot)->ui.post(()->{if(status!=null&&tot>0)status.setText("Saving… "+(done*100/tot)+"%");}));
         }
         ui.post(()->{Toast.makeText(this,"File saved",Toast.LENGTH_SHORT).show();lastSignature="";render();});
-      }
-      else if((request==41||request==42||request==46)&&target!=null&&uri!=null){
-        AttachmentFlow.preparePicked(this,target,uri,request==46);
       }
       else if((request==44||request==48)&&target!=null&&captured!=null){
         boolean video=request==48;
@@ -1108,7 +1111,7 @@ public class MainActivity extends Activity {
    // case. If it doesn't, ReconcileVoiceDrafts (A02) safely diagnoses the leftover
    // Recording-state entry as Invalid the next time the registry is reconciled -- acceptable,
    // matching Windows' own documented limitation here.
-   @Override protected void onDestroy(){active=false;detachEngineRendering();invalidateThumbnailWork();thumbnailWorker.shutdownNow();if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);unbindCalls();CallView.forgetOverlay();if(bound)unbindService(serviceConnection);super.onDestroy();ui.removeCallbacksAndMessages(null);}
+   @Override protected void onDestroy(){active=false;if(sharePicker!=null)sharePicker.dismiss();AttachmentFlow.clearPendingAttachment(this);detachEngineRendering();invalidateThumbnailWork();thumbnailWorker.shutdownNow();if(recordingDraftId!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);unbindCalls();CallView.forgetOverlay();if(bound)unbindService(serviceConnection);super.onDestroy();ui.removeCallbacksAndMessages(null);}
   @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
     super.onRequestPermissionsResult(requestCode,permissions,results);
     if(requestCode==ATTACHMENT_CAMERA_REQUEST){

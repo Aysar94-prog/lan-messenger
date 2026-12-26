@@ -60,9 +60,16 @@ final class AttachmentFlow {
     new Thread(()->{activity.ui.postDelayed(()->activity.render(),100);try{e.downloadTo(message,reference);}catch(Exception failure){activity.ui.post(()->activity.problem(failure));}finally{activity.ui.post(()->{activity.lastSignature="";activity.render();});}},"lan-direct-download").start();
   }
   static byte[] readLimited(InputStream in)throws IOException{try(ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>PeerEngine.MAX_FILE_SIZE)throw new IOException("Files must be "+(PeerEngine.MAX_FILE_SIZE/1024/1024)+" MB or smaller.");out.write(buffer,0,n);}return out.toByteArray();}}
-  /** A picked or shared document: read its name and size, apply the size limit, and put it in the
-   *  composer. Blocking provider calls; run off the UI thread. */
-  static void preparePicked(MainActivity activity,String target,Uri uri,boolean fastMode)throws Exception {
+  /** A picked or shared document takes the place of the unsent one at once. Until it is ready nothing
+   *  can be sent, so words meant for it never leave with the file before it. Call on the UI thread. */
+  static void choose(MainActivity activity,String target,Uri uri,boolean fastMode){
+    clearPendingAttachment(activity);int turn=activity.attachmentTurn;activity.preparingAttachment=true;activity.pendingAttachmentTarget=target;renderPendingAttachment(activity);
+    new Thread(()->{try{preparePicked(activity,target,uri,fastMode,turn);}catch(Exception error){activity.ui.post(()->{if(activity.isDestroyed()||turn!=activity.attachmentTurn)return;clearPendingAttachment(activity);activity.problem(error);});}},"lan-attachment").start();
+  }
+  /** Reads the name and size, applies the size limit and copies the content, so what is sent is what
+   *  was chosen even when the original changes. A fast file stays a reference to the original, as its
+   *  label says. Blocking provider calls. */
+  private static void preparePicked(MainActivity activity,String target,Uri uri,boolean fastMode,int turn)throws Exception {
     String name="attachment";long size=-1;
     try(android.database.Cursor cursor=activity.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME,android.provider.OpenableColumns.SIZE},null,null,null)){
       if(cursor!=null&&cursor.moveToFirst()){name=cursor.getString(0);int sizeIndex=cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);if(sizeIndex>=0&&!cursor.isNull(sizeIndex))size=cursor.getLong(sizeIndex);}
@@ -70,12 +77,23 @@ final class AttachmentFlow {
     if(name==null)name="attachment";
     long limit=fastMode?PeerEngine.MAX_FAST_FILE_SIZE:PeerEngine.MAX_FILE_SIZE;
     if(size>limit)throw new IOException(fastMode?"Fast transfer limit is 1 TiB.":"Files must be 1 GiB or smaller.");
-    if(fastMode){activity.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);if(size<0){size=0;try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){size+=n;if(size>limit)throw new IOException("File too large");}}}prepareAttachment(activity,target,name,uri,size,null,true);}
-    else if(size>=0)prepareAttachment(activity,target,name,uri,size,null);
-    else{File tmp=File.createTempFile("attachment-",".tmp",activity.getCacheDir());long count=0;try(InputStream in=activity.getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){count+=n;if(count>limit)throw new IOException("File too large");out.write(buffer,0,n);}}catch(Exception error){tmp.delete();throw error;}prepareAttachment(activity,target,name,Uri.fromFile(tmp),count,tmp);}
+    if(fastMode){activity.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);if(size<0){size=0;try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){size+=n;if(size>limit)throw new IOException("File too large");}}}ready(activity,target,name,uri,size,null,true,turn);return;}
+    if(size>activity.getCacheDir().getUsableSpace())throw new IOException("Not enough free space to prepare this file.");
+    File tmp=File.createTempFile("attachment-",".tmp",activity.getCacheDir());long count=0;
+    try(InputStream in=activity.getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){
+      if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;
+      while((n=in.read(buffer))!=-1){if(turn!=activity.attachmentTurn){tmp.delete();return;}count+=n;if(count>limit)throw new IOException("Files must be 1 GiB or smaller.");out.write(buffer,0,n);}
+    }catch(Exception error){tmp.delete();throw error;}
+    ready(activity,target,name,Uri.fromFile(tmp),count,tmp,false,turn);
   }
-  static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup){prepareAttachment(activity,target,name,uri,size,cameraFileForCleanup,false);}
-  static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup,boolean fast){activity.ui.post(()->{if(!target.equals(activity.selected)){if(cameraFileForCleanup!=null)cameraFileForCleanup.delete();return;}clearPendingAttachment(activity);activity.pendingFast=fast;activity.pendingAttachmentUri=uri;activity.pendingAttachmentSize=size;activity.pendingCameraFile=cameraFileForCleanup;activity.pendingAttachmentName=ordinaryName(name);activity.pendingAttachmentTarget=target;renderPendingAttachment(activity);if(activity.composer!=null)activity.composer.requestFocus();Toast.makeText(activity,"Ready to send",Toast.LENGTH_SHORT).show();});}
+  /** Unsent files of an Activity that ended without cleaning up, such as when the system stopped it. */
+  static void cleanDrafts(MainActivity activity,long olderThanMs){
+    long now=System.currentTimeMillis();File[] old=activity.getCacheDir().listFiles((dir,name)->name.startsWith("attachment-")||name.startsWith("attach-")||name.startsWith("camera-"));
+    if(old!=null)for(File file:old)if(now-file.lastModified()>=olderThanMs)file.delete();
+  }
+  static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup){ready(activity,target,name,uri,size,cameraFileForCleanup,false,-1);}
+  /** turn: the choice this file belongs to; a later choice, or leaving the chat, makes it stale. */
+  private static void ready(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup,boolean fast,int turn){activity.ui.post(()->{if(activity.isDestroyed()||!target.equals(activity.selected)||turn>=0&&turn!=activity.attachmentTurn){if(cameraFileForCleanup!=null)cameraFileForCleanup.delete();return;}clearPendingAttachment(activity);activity.pendingFast=fast;activity.pendingAttachmentUri=uri;activity.pendingAttachmentSize=size;activity.pendingCameraFile=cameraFileForCleanup;activity.pendingAttachmentName=ordinaryName(name);activity.pendingAttachmentTarget=target;renderPendingAttachment(activity);if(activity.composer!=null)activity.composer.requestFocus();Toast.makeText(activity,"Ready to send",Toast.LENGTH_SHORT).show();});}
   // A file that happens to carry the call-history name would show as a call instead of a file.
   static String ordinaryName(String name){String safe=PeerEngine.safeFileName(name);return CallLogMarker.tryParse(safe)==null?safe:safe+".txt";}
   // Fallback path only, for the rare picker that doesn't report a usable size (see above) —
@@ -89,8 +107,9 @@ final class AttachmentFlow {
   static void renderPendingAttachment(MainActivity activity){
     activity.refreshSendIcon();
     if(activity.attachmentDraft==null)return;activity.releaseImages(activity.attachmentDraft);activity.attachmentDraft.removeAllViews();
-    if(activity.pendingAttachmentUri==null)return;
+    if(activity.pendingAttachmentUri==null&&!activity.preparingAttachment)return;
     activity.attachmentDraft.setPadding(activity.dp(10),activity.dp(6),activity.dp(10),activity.dp(6));activity.attachmentDraft.setBackground(activity.bg(activity.theme.draft));
+    if(activity.preparingAttachment){android.widget.TextView wait=activity.label("Preparing file…",14);wait.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);activity.attachmentDraft.addView(wait);Button stop=activity.button("Cancel");stop.setOnClickListener(v->clearPendingAttachment(activity));activity.attachmentDraft.addView(stop);return;}
     activity.attachmentDraft.addView(activity.label(activity.pendingAttachmentName+"  ·  "+MainActivity.formatSize(activity.pendingAttachmentSize)+(activity.pendingFast?"\nFast transfer · unencrypted · keep original until downloaded":"\nReady to send"),14));
     Button remove=activity.button("Remove");remove.setOnClickListener(v->clearPendingAttachment(activity));activity.attachmentDraft.addView(remove);
     // Decoding even a small thumbnail is still blocking I/O — off the UI thread, then posted back
@@ -143,7 +162,7 @@ final class AttachmentFlow {
     ImageView image=new ImageView(activity);image.setImageBitmap(frame);image.setAdjustViewBounds(true);image.setMaxHeight(activity.dp(500));
     new AlertDialog.Builder(activity).setTitle(name).setView(image).setPositiveButton("Close",null).show();
   }
-  static void clearPendingAttachment(MainActivity activity){if(activity.pendingCameraFile!=null){activity.pendingCameraFile.delete();activity.pendingCameraFile=null;}activity.pendingAttachmentUri=null;activity.pendingAttachmentSize=0;activity.pendingAttachmentName="";activity.pendingAttachmentTarget=null;if(activity.attachmentDraft!=null){activity.releaseImages(activity.attachmentDraft);activity.attachmentDraft.removeAllViews();}activity.refreshSendIcon();}
+  static void clearPendingAttachment(MainActivity activity){activity.attachmentTurn++;activity.preparingAttachment=false;if(activity.pendingCameraFile!=null){/* A send in progress still reads its file and removes it afterwards. */if(!activity.pendingCameraFile.equals(activity.sendingFile))activity.pendingCameraFile.delete();activity.pendingCameraFile=null;}activity.pendingAttachmentUri=null;activity.pendingAttachmentSize=0;activity.pendingAttachmentName="";activity.pendingAttachmentTarget=null;if(activity.attachmentDraft!=null){activity.releaseImages(activity.attachmentDraft);activity.attachmentDraft.removeAllViews();}activity.refreshSendIcon();}
   // The fullscreen preview for an already-available photo or video-frame attachment. Messenger-
   // style: the picture plus one explicit download control (a down-arrow), not a button row full
   // of text — "Save"/"Export" already exists as exportFile, this just gives it a visible home

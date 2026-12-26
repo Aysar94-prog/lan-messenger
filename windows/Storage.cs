@@ -115,6 +115,9 @@ public sealed partial class PeerEngine
                 for(int i=0;i<depth;i++)Monitor.Enter(gate);
                 // Restore the original collection instances before the existing
                 // caller's rollback handler runs (some handlers hold local aliases).
+                // Announcements that arrived meanwhile refreshed the presence times other threads saw.
+                foreach(var shown in peers.Values)foreach(var kept in new[]{candidate.Peers,snapshot.Peers})
+                    if(kept.TryGetValue(shown.Id,out var peer)&&peer.Seen<shown.Seen)kept[shown.Id]=peer with{Seen=shown.Seen};
                 ApplyState(candidate);InvalidateMessagePages();
                 if(saved)writerBefore=snapshot;
             }

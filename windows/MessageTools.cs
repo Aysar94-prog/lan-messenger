@@ -32,7 +32,9 @@ public static class MessageText
         return Cut(OneLine(SplitQuote(m.Text).Body),ExcerptLength);
     }
     public static string QuoteLine(string name,PeerEngine.Message m)=>"> "+OneLine(name)+": "+Excerpt(m);
-    public static string Reply(string quoteLine,string body)=>quoteLine.Length==0?body:quoteLine+"\n"+body.Trim();
+    // A quote with nothing written under it is not a reply, so it is not sent, unless a file or a
+    // voice message is the answer.
+    public static string Reply(string quoteLine,string body,bool file=false)=>quoteLine.Length==0?body:string.IsNullOrWhiteSpace(body)?file?quoteLine:"":quoteLine+"\n"+body.Trim();
     // A leading "> " line followed by at least one more line is a quoted reply.
     public static (string Quote,string Body) SplitQuote(string text)
     {
@@ -41,6 +43,12 @@ public static class MessageText
         if(end<3)return ("",text);
         var body=text[(end+1)..].Trim();
         return body.Length==0?("",text):(text[2..end].Trim(),body);
+    }
+    // With a file, a quote line alone is a reply too: the file is what answers it.
+    public static (string Quote,string Body) SplitQuote(PeerEngine.Message m)
+    {
+        var parts=SplitQuote(m.Text);var line=m.Text.Trim();
+        return m.FileName.Length>0&&parts.Quote.Length==0&&line.Length>2&&line.StartsWith("> ",StringComparison.Ordinal)&&!line.Contains('\n')?(line[2..].Trim(),""):parts;
     }
 
     // Case-insensitive matching that also ignores Arabic vowel marks, tatweel and the letter
@@ -92,6 +100,16 @@ public sealed partial class PeerEngine
         return hits.ToArray();
     }
 
+    // How many messages from the end this one sits now, or 0 when it is not in the conversation.
+    public int FromEnd(string conversation,string from,string id)
+    {
+        lock(gate){
+            var seen=new HashSet<(string,string)>();int at=0;
+            foreach(var m in messages)if((m.GroupId.Length>0?m.GroupId==conversation:m.From==conversation||m.To==conversation)&&seen.Add((m.From,m.Id))&&m.From==from&&m.Id==id)at=seen.Count;
+            return at==0?0:seen.Count-at+1;
+        }
+    }
+
     // Removes one message from this device only. This device stops sending it, but other devices
     // keep their copies and group members can pass theirs on. The id stays hidden so a retransmission
     // or a group sync cannot bring it back.
@@ -114,7 +132,7 @@ public sealed partial class PeerEngine
     public async Task ForwardAsync(Message m,string conversation)
     {
         if(!CanForward(m))throw new IOException("Call history cannot be forwarded.");
-        var text=MessageText.SplitQuote(m.Text).Body;
+        var text=MessageText.SplitQuote(m).Body;
         if(m.FileName.Length==0){await QueueContentAsync(conversation,text,"",null,0,null);return;}
         if(!HasAttachment(m))throw new IOException("Download this file before forwarding it.");
         if(m.FileSize>MaxFileSize)throw new IOException("Files over 1 GB cannot be forwarded. Send the saved copy with Fast file.");

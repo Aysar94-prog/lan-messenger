@@ -72,10 +72,12 @@ public sealed partial class PeerEngine
     public int WaitingCount{get{lock(gate){HashSet<string>? ids=null;foreach(var m in messages)if(m.Status=="Queued"&&m.From==Id)(ids??=[]).Add(m.Id);return ids?.Count??0;}}}
 
     // Two contacts or groups can carry the same name; the short id is what tells them apart.
-    string DistinctName(string id)
+    public string DistinctName(string id)
     {
-        var name=DisplayName(id);bool twin=peers.Values.Any(p=>p.Id!=id&&p.Name==name)||groups.Values.Any(g=>g.Id!=id&&g.Name==name);
-        return twin?name+" · "+id[..Math.Min(8,id.Length)]:name;
+        lock(gate){
+            var name=DisplayName(id);bool twin=peers.Values.Any(p=>p.Id!=id&&p.Name==name)||groups.Values.Any(g=>g.Id!=id&&g.Name==name);
+            return twin?name+" · "+id[..Math.Min(8,id.Length)]:name;
+        }
     }
     public WaitingMessage[] WaitingMessages()
     {

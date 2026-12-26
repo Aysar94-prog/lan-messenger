@@ -276,6 +276,12 @@ public final class PeerEngine implements Closeable {
     public final Message message;public final int fromEnd;
     SearchHit(Message m,int distance){message=m;fromEnd=distance;}
   }
+  /** How many messages from the end this one sits now, or 0 when it is not in the conversation. */
+  public synchronized int fromEnd(String conversation,String from,String messageId){
+    HashSet<MessageKey> seen=new HashSet<>();int at=0;
+    for(Message m:messages)if((!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation))&&seen.add(new MessageKey(m))&&m.from.equals(from)&&m.id.equals(messageId))at=seen.size();
+    return at==0?0:seen.size()-at+1;
+  }
   // Case-insensitive matching that also ignores Arabic vowel marks, tatweel and the letter variants
   // people type interchangeably. Must stay identical to windows/MessageTools.cs MessageText.Fold.
   static String foldSearch(String text){

@@ -31,8 +31,9 @@ final class MessageText {
     return cut(oneLine(splitQuote(m.text)[1]),EXCERPT_LENGTH);
   }
   static String quoteLine(String name,PeerEngine.Message m){return "> "+oneLine(name)+": "+excerpt(m);}
-  /** A quote with nothing written under it is not a reply, so it is not sent. */
-  static String reply(String quoteLine,String body){String own=body.trim();return quoteLine==null||quoteLine.isEmpty()||own.isEmpty()?own:quoteLine+"\n"+own;}
+  /** A quote with nothing written under it is not a reply, so it is not sent, unless a file or a
+   *  voice message is the answer. */
+  static String reply(String quoteLine,String body,boolean file){String own=body.trim();return quoteLine==null||quoteLine.isEmpty()?own:own.isEmpty()?(file?quoteLine:own):quoteLine+"\n"+own;}
   /** {quote, body}. A leading "> " line followed by at least one more line is a quoted reply. */
   static String[] splitQuote(String text){
     if(text.startsWith("> ")){
@@ -40,6 +41,11 @@ final class MessageText {
       if(end>=3){String body=text.substring(end+1).trim();if(!body.isEmpty())return new String[]{text.substring(2,end).trim(),body};}
     }
     return new String[]{"",text};
+  }
+  /** With a file, a quote line alone is a reply too: the file is what answers it. */
+  static String[] splitQuote(PeerEngine.Message m){
+    String[] parts=splitQuote(m.text);String line=m.text.trim();
+    return !m.fileName.isEmpty()&&parts[0].isEmpty()&&line.length()>2&&line.startsWith("> ")&&line.indexOf('\n')<0?new String[]{line.substring(2).trim(),""}:parts;
   }
 
   static String callText(CallLogMarker.Info call,String peerName){

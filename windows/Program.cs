@@ -21,7 +21,7 @@ static class Program
 }
 sealed partial class ChatWindow : Form
 {
-    public const string AppVersion="3.3";
+    public const string AppVersion="3.3.1";
     readonly PeerEngine engine;
     readonly NotifyIcon tray=new(){Icon=SystemIcons.Information,Text="LAN Messenger",Visible=true};
     readonly ToolTip tips=new();
@@ -237,7 +237,7 @@ sealed partial class ChatWindow : Form
     {
         if(selected==null||!send.Enabled||(pendingAttachmentPath==null&&string.IsNullOrWhiteSpace(composer.Text)))return;
         var target=selected;var path=pendingAttachmentPath;var name=pendingAttachmentName;var fast=pendingFast;var folderArchive=pendingFolderArchive;using var folderLease=folderArchive?.KeepAlive();
-        var caption=string.IsNullOrWhiteSpace(composer.Text)?composer.Text:MessageText.Reply(replyQuote,composer.Text);sendBusy=true;
+        var caption=MessageText.Reply(replyQuote,composer.Text,path!=null);sendBusy=true;
         bool typing=composer.Focused;send.Enabled=attach.Enabled=fastTransfer.Enabled=composer.Enabled=false;
         try{
             if(path!=null){

@@ -11,7 +11,8 @@ final class ShareReceiver {
   private ShareReceiver(){}
   static final class Incoming {final String text;final Uri file;Incoming(String text,Uri file){this.text=text;this.file=file;}}
   // Held in memory between ShareActivity and MainActivity, so no other app can inject one through
-  // MainActivity's own intent and a recreated Activity cannot offer the same share twice.
+  // MainActivity's own intent. Kept until a conversation is chosen or the choice is cancelled, so an
+  // Activity that the system recreates meanwhile offers it again.
   static volatile Incoming waiting;
 
   /** Only another app's content provider. A file:// path or one of this app's own addresses could
@@ -41,12 +42,18 @@ final class ShareReceiver {
 
   /** Called from render() once the messages are loaded and the Activity is in front. */
   static void offer(MainActivity activity){
-    Incoming incoming=waiting;if(incoming==null||!activity.active||activity.engine()==null)return;waiting=null;
-    MessageActions.chooseConversation(activity,incoming.file==null?"Send text to":"Send file to",target->{
+    // A send still being prepared empties the message box when it ends, so the share waits for it.
+    Incoming incoming=waiting;if(incoming==null||!activity.active||activity.engine()==null||activity.sendBusy)return;
+    if(activity.sharePicker!=null&&activity.sharePicker.isShowing()){if(activity.sharePickerFor==incoming)return;activity.sharePicker.dismiss();}
+    Runnable done=()->{if(waiting==incoming)waiting=null;};activity.sharePickerFor=incoming;
+    activity.sharePicker=MessageActions.chooseConversation(activity,incoming.file==null?"Send text to":"Send file to",target->{
+      if(activity.sendBusy)return;done.run();
       if(!target.equals(activity.selected))activity.showChat(target);
+      // The file first: it takes the place of an unsent one before the words that belong to it arrive.
+      if(incoming.file!=null)AttachmentFlow.choose(activity,target,incoming.file,false);
       if(!incoming.text.isEmpty())addText(activity,incoming.text);
-      if(incoming.file!=null)new Thread(()->{try{AttachmentFlow.preparePicked(activity,target,incoming.file,false);}catch(Exception error){activity.ui.post(()->{if(!activity.isDestroyed())activity.problem(error);});}},"lan-shared-file").start();
-    });
+    },done);
+    if(activity.sharePicker==null)done.run();
   }
   private static void addText(MainActivity activity,String text){
     String draft=activity.composer.getText().toString();String combined=draft.trim().isEmpty()?text:draft+"\n"+text;

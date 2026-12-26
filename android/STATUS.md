@@ -1,3 +1,27 @@
+2026-12-26 +02:00 Claude — RELEASE 3.3.1 WINDOWS AND ANDROID: TWELVE REVIEW FINDINGS FIXED.
+Implemented: every High and Medium finding in REVIEW-3.2-FINDINGS.md, chosen by the user. The five Low
+ones (A05, A09, UI-11, A10, A11/UI-12) stay open there on purpose; do not fix them unasked.
+Decisions: an Android file is copied to the private cache when chosen, so what is sent is what was
+chosen; while it is prepared nothing can be sent (MainActivity.attachmentTurn drops stale ones). A copy
+shared to another app sits in a folder named from its message, so deleting finds it. A file or voice
+message may carry a quote line alone; the wire format is unchanged and 3.3 shows it as text. LM4,
+LMSTORE4, verification rules and key unchanged.
+Verified on the final code: 20 two-engine suites, 3.3 against 3.3.1 included; message tools 110 (C#) and
+118 (Java); handshake security 11; delivery pacing 28; summaries; synthetic pages; Windows UI full test,
+and gallery 87, the gallery also on the shipped files; Android UI tools 91 on the API 36 emulator; 3.3.1
+APK installed over 3.3 there and opened (empty profile); Linux compile 0/0. The checks for A03 and A04
+were seen to fail on the old code; the others were not run against it.
+Skipped: one Windows UI step, because the user's own app held port 43872. The first emulator run stopped
+at its first step while the emulator was still starting up; the next one passed.
+Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only), and
+the two A06 cases named in REVIEW-3.2-FINDINGS.md.
+Not installed anywhere and not pushed. The user's running app and its data were not touched.
+Outputs: ../outputs/new/LAN-Messenger-3.3.1; 3.3 is in ../outputs/old. Release 3.2 is still in
+../outputs/new because the user is running the app from that folder: move it to ../outputs/old once closed.
+Evidence: ../outputs/.build/suites-3.3.1 and ui-tools-3.3.1-b.
+Next: the user tries 3.3.1 and says when to push.
+Commands: as for 3.3 below, with LANMSG_OLD_CSHARP=../outputs/.build/suites-3.3/csharp/CsharpHarness.dll and
+LANMSG_OLD_JAVA=../outputs/.build/suites-3.3/final/java (engines of 3.3).
 2026-12-26 +02:00 Claude — RELEASE 3.3 WINDOWS AND ANDROID: QUEUED MESSAGES LIST, DELIVERY FIX.
 Implemented: a list of every message somebody has not received (who, why; take back to edit, delete,
 delete all) in windows/WaitingMessages.cs, ChatWindowWaiting.cs and android WaitingMessages.java,
