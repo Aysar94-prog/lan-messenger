@@ -287,8 +287,8 @@ public final class PeerEngine implements Closeable {
   static String foldSearch(String text){
     StringBuilder result=new StringBuilder(text.length());
     for(int i=0;i<text.length();i++){char c=text.charAt(i);
-      if(c>=0x064B&&c<=0x065F||c==0x0670||c==0x0640)continue;
-      if(c==0x0622||c==0x0623||c==0x0625||c==0x0671)c=0x0627;else if(c==0x0649)c=0x064A;else if(c==0x0629)c=0x0647;else c=Character.toLowerCase(c);
+      if(c>=0x064B&&c<=0x065F||c==0x0670||c==0x0640||c==0x0621)continue;
+      if(c==0x0622||c==0x0623||c==0x0625||c==0x0671)c=0x0627;else if(c==0x0624)c=0x0648;else if(c==0x0649||c==0x0626)c=0x064A;else if(c==0x0629)c=0x0647;else c=Character.toLowerCase(c);
       result.append(c);
     }
     return result.toString();

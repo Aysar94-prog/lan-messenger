@@ -70,13 +70,33 @@ public sealed partial class PeerEngine
     public void CancelDownload(Message m){if(downloads.TryGetValue(m.From+"/"+m.Id,out var cancellation))cancellation.Cancel();}
     void DeleteTransfer(Message m)
     {
-        CancelDownload(m);
-        ForgetDestination(m);
-        // Only generated, UUID-validated app-storage paths; never delete an external source.
-        try{File.Delete(AttachmentPath(m));File.Delete(SourcePath(m));}catch{}
-        // Generated folder ZIPs are app-owned. Never remove an ordinary Fast file's external source.
-        try{File.Delete(FolderSourcePath(m));}catch{}
-        try{if(Directory.Exists(PartsPath(m)))Directory.Delete(PartsPath(m),true);}catch{}
+        var key=m.From+"/"+m.Id;
+        CancelDownload(m);destinations.TryRemove(key,out _);
+        // Only generated, UUID-validated app-storage paths, generated folder ZIPs included; never
+        // delete an external source, such as an ordinary Fast file's original.
+        bool gone=true;
+        foreach(var path in new[]{AttachmentPath(m),SourcePath(m),FolderSourcePath(m),DestinationRecord(m),PartsPath(m)})gone&=DeleteStored(path);
+        if(gone)leftovers.TryRemove(key,out _);else leftovers[key]=m;
+    }
+    // Files of deleted messages that another program held open. TimerLoop tries them again, and
+    // ReconcileDeletedTransfers does after a restart.
+    readonly ConcurrentDictionary<string,Message> leftovers=new();
+    static bool DeleteStored(string path)
+    {
+        try{if(Directory.Exists(path))Directory.Delete(path,true);else if(File.Exists(path))File.Delete(path);return true;}
+        catch(Exception e)when(e is IOException or UnauthorizedAccessException){return false;}
+    }
+    void RetryDeletedTransfers(){foreach(var (key,m) in leftovers)if(Retained(m))leftovers.TryRemove(key,out _);else DeleteTransfer(m);}
+    // Only what belongs to a message recorded as deleted here; any other file is left alone.
+    void ReconcileDeletedTransfers()
+    {
+        var directory=Path.Combine(Path.GetDirectoryName(file)!,"attachments");
+        if(hidden.Count==0||!Directory.Exists(directory))return;
+        var present=messages.Select(m=>m.From+"/"+m.Id).ToHashSet();
+        foreach(var path in Directory.GetFileSystemEntries(directory,"*.sec*")){
+            var name=Path.GetFileName(path);if(name.Length<77||name[36]!='-'||name[73..77]!=".sec")continue;
+            var key=name[..36]+"/"+name[37..73];if(hidden.Contains(key)&&!present.Contains(key))DeleteStored(path);
+        }
     }
     public Task QueueFastFileAsync(string conversation,string caption,string path,string? displayName=null)
         =>QueueFastFileCore(conversation,caption,path,displayName,false);
@@ -129,12 +149,15 @@ public sealed partial class PeerEngine
     }
     Stream OpenContent(Message m)
     {
-        var destination=SavedDestination(m);if(destination.Length>0)return File.OpenRead(destination);
+        var destination=SavedDestination(m);if(destination.Length>0)return destination==FolderSourcePath(m)?OpenStored(destination):File.OpenRead(destination);
         if(File.Exists(SourcePath(m)))return File.OpenRead(Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(SourcePath(m)))));
         if(File.Exists(AttachmentPath(m)))return OpenAttachmentPlaintext(AttachmentPath(m));
         if(!File.Exists(Path.Combine(PartsPath(m),"complete")))throw new IOException("Download this attachment first.");
         return OpenParts(m);
     }
+    // The app's own copies can be deleted while they are being read, so that deleting a message
+    // that is playing or on its way out leaves nothing behind.
+    static FileStream OpenStored(string path)=>new(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
     Stream OpenParts(Message m,int start=0)=>new PartStream(Enumerable.Range(start,(int)Math.Max(1,(m.FileSize+SegmentSize-1)/SegmentSize)-start).Select(i=>(Func<Stream>)(()=>OpenAttachmentPlaintext(SegmentPath(m,i)))));
     sealed class PartStream(IEnumerable<Func<Stream>> parts):Stream
     {
@@ -200,6 +223,6 @@ public sealed partial class PeerEngine
             }
             if(!Retained(m))throw new IOException("Attachment cleared or expired");
             cancel.Token.ThrowIfCancellationRequested();File.WriteAllText(Path.Combine(PartsPath(m),"complete"),m.FileHash);Notify();
-        }finally{downloads.TryRemove(key,out _);Notify();}
+        }finally{downloads.TryRemove(key,out _);if(!Retained(m))DeleteTransfer(m);Notify();}
     }
 }

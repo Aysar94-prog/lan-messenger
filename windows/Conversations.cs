@@ -410,7 +410,7 @@ public sealed partial class PeerEngine
     // Unprotect — the only way to read those, since they predate the per-attachment key/IV header).
     Stream OpenAttachmentPlaintext(string path)
     {
-        var f=new FileStream(path,FileMode.Open,FileAccess.Read);
+        var f=OpenStored(path);
         if(!IsStreamedFormat(f)){f.Dispose();return new MemoryStream(protector.Unprotect(File.ReadAllBytes(path)));}
         f.Position=AttachmentMagic.Length;
         var lengthBytes=new byte[4];f.ReadExactly(lengthBytes);if(BitConverter.IsLittleEndian)Array.Reverse(lengthBytes);int headerLen=BitConverter.ToInt32(lengthBytes);

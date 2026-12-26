@@ -133,7 +133,7 @@ public sealed partial class PeerEngine
             }
             if(Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()!=m.FileHash){ForgetDestination(m);throw new IOException("File changed or is damaged. Choose a new destination and ask the sender to send again.");}
             FinishDirect(m,output,destination,fast,cancel.Token);
-        }finally{downloads.TryRemove(key,out _);Notify();}
+        }finally{downloads.TryRemove(key,out _);if(!Retained(m))DeleteTransfer(m);Notify();}
     }
     void FinishDirect(Message m,FileStream output,string destination,bool fast,CancellationToken cancel){
         output.Flush(true);lock(gate){CheckDirectActive(m,cancel);SetDestination(m,destination,true,fast);}

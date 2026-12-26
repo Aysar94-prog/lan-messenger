@@ -164,7 +164,9 @@ sealed partial class ChatWindow
     }
     void StagePastedImage(Image image)
     {
-        Directory.CreateDirectory(pasteRoot);var path=Path.Combine(pasteRoot,$"Pasted image {DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
+        // The one before may still be waiting or on its way out, so its file is never written over.
+        Directory.CreateDirectory(pasteRoot);var name=Path.Combine(pasteRoot,$"Pasted image {DateTime.Now:yyyy-MM-dd HH.mm.ss}");var path=name+".png";
+        for(int i=2;File.Exists(path);i++)path=$"{name} ({i}).png";
         image.Save(path,System.Drawing.Imaging.ImageFormat.Png);
         ClearPendingAttachment();pendingAttachmentPath=path;pendingAttachmentName=Path.GetFileName(path);pendingAttachmentTarget=selected;RenderPendingAttachment();composer.Focus();
     }

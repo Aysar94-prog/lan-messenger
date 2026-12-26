@@ -1,6 +1,24 @@
+2026-12-26 18:15 +02:00 Claude — THE FIVE LOW REVIEW FINDINGS FIXED IN SOURCE, NOT RELEASED.
+Implemented: A05, A09, UI-11, A10, A11/UI-12; what changed is in REVIEW-3.2-FINDINGS.md, where nothing is open.
+Version numbers are still 3.3.1 and no package was built, so ../outputs/new/LAN-Messenger-3.3.1 does not have
+them. LM4, LMSTORE4, verification rules and key unchanged. The Android part is the search folding only.
+Verified: 20 two-engine suites, 3.3.1 against this code included; message tools 123 (C#) and 119 (Java);
+handshake security 11; summaries and storage; Windows UI full test and gallery 89; folder sending; Linux compile
+0/0. The new checks were seen to fail on 3.3.1 code, except the Java folding one and the list itself (A10).
+Folder sending: the first run stopped in the harness (it expected a drafts folder that a very early cancel never
+creates). The check was corrected and the window part rerun, 25 passed; the archive part had passed.
+Skipped: one Windows UI step, because the user's own app held port 43872.
+Not run: Android APK build, emulator and phone; Linux runtime.
+Not installed and not pushed. The user now runs 3.3.1 from ../outputs/new; it and its data were not touched. 3.2
+is no longer in use and can move to ../outputs/old.
+Waiting for the user: the Windows file picker (windows/AttachmentPicker.cs) is to be replaced. Proposed, not
+approved: a File/Folder menu that opens the real Windows dialogs, and a clearer preview before Send.
+Evidence: ../outputs/.build/low-five. Folder window checks alone: FolderSend.dll <folder of a full run> --ui, after
+removing its sender and receiver subfolders. Other commands as for 3.3 below, with LANMSG_OLD_CSHARP and
+LANMSG_OLD_JAVA pointing at ../outputs/.build/suites-3.3.1/csharp/CsharpHarness.dll and .../suites-3.3.1/java.
 2026-12-26 +02:00 Claude — RELEASE 3.3.1 WINDOWS AND ANDROID: TWELVE REVIEW FINDINGS FIXED.
 Implemented: every High and Medium finding in REVIEW-3.2-FINDINGS.md, chosen by the user. The five Low
-ones (A05, A09, UI-11, A10, A11/UI-12) stay open there on purpose; do not fix them unasked.
+ones (A05, A09, UI-11, A10, A11/UI-12) were left open then and are fixed since, above.
 Decisions: an Android file is copied to the private cache when chosen, so what is sent is what was
 chosen; while it is prepared nothing can be sent (MainActivity.attachmentTurn drops stale ones). A copy
 shared to another app sits in a folder named from its message, so deleting finds it. A file or voice

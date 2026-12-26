@@ -102,6 +102,9 @@ static class Gallery
     using(var picture=new Bitmap(300,200)){using(var g=Graphics.FromImage(picture))g.Clear(Color.Teal);Call("StagePastedImage",picture);}
     var pasted=Get<string>("pendingAttachmentPath");Check(File.Exists(pasted),"pasted image staged");Call("StartReply",notes);composer.Text="line one\r\nline two\r\nline three";Shot("composer-dark");
     Call("ClearPendingAttachment");Check(!File.Exists(pasted),"discarded paste is removed");Call("CancelReply");composer.Clear();
+    // Two pictures pasted within one second: the second neither replaces nor removes the first while it is being sent.
+    using(var picture=new Bitmap(30,20)){Call("StagePastedImage",picture);var earlier=Get<string>("pendingAttachmentPath");Set("pendingAttachmentPath",null);Call("StagePastedImage",picture);var next=Get<string>("pendingAttachmentPath");Check(next!=earlier&&File.Exists(earlier)&&File.Exists(next),"pictures pasted together keep their own files");
+     Call("StagePastedImage",picture);Check(File.Exists(Get<string>("pendingAttachmentPath"))&&!File.Exists(next),"a replaced picture is removed, the new one stays");Call("ClearPendingAttachment");File.Delete(earlier);}
     // A voice message or a file can answer a quote, with or without words.
     async Task<string> Record(){var id=engine.CreateVoiceDraft(sara.Id,false);using(var writer=engine.OpenVoiceDraftWriter(id)){for(int i=0;i<40;i++)await writer.WriteFrame(new byte[640]);await writer.CloseAsync();}engine.FinalizeVoiceDraft(id);return id;}
     var spoken=await Record();Call("StartReply",notes);composer.Text="listen";Call("SendVoiceDraftClicked",spoken);await Until(()=>sara.Messages(engine.Id).Any(m=>m.FileName.EndsWith(".lanvoice.wav")&&m.Text.StartsWith("> Sara: Here is the view")&&m.Text.EndsWith("\nlisten")),"a voice reply takes its quote");

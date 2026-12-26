@@ -21,6 +21,12 @@ class Check
             catch(Exception e){Console.Error.WriteLine(e);Console.WriteLine($"PASS={passed} FAIL=1");Environment.ExitCode=1;}
             return;
         }
+        if(args.Length>1&&args[1]=="--ui") // The window and transfer checks alone, on the folders an earlier full run made.
+        {
+            try{UiChecks(Path.GetFullPath(args[0]));Console.WriteLine($"PASS={passed} FAIL=0");}
+            catch(Exception e){Console.Error.WriteLine(e);Console.WriteLine($"PASS={passed} FAIL=1");Environment.ExitCode=1;}
+            return;
+        }
         var root = Path.Combine(Path.GetFullPath(args[0]), "folder-send-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         Console.WriteLine("Evidence: " + root);
@@ -265,7 +271,8 @@ class Check
                     ((Control)Field("attachmentDraft")!).Controls.OfType<Button>().Single(b=>b.Text=="Cancel").PerformClick();
                     await cancelled;
                     Assert(Field("pendingAttachmentPath")==null&&Field("folderPreparation")==null,"Cancelled preparation returned stale draft");
-                    Assert(!Directory.GetDirectories((string)Field("folderDraftRoot")!).Any(),"Cancelled preparation leaked");
+                    var drafts=(string)Field("folderDraftRoot")!; // Not there yet when the cancel came before any work.
+                    Assert(!Directory.Exists(drafts)||!Directory.GetDirectories(drafts).Any(),"Cancelled preparation leaked");
                     Pass($"{(fast?"Fast file":"File")} folder preparation cancellation cleans and cannot repopulate draft");
                 }
                 Set("attachmentPicker",(Func<bool,string?>)(_=>source));

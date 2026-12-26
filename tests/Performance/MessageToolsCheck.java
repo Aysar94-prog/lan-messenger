@@ -39,6 +39,7 @@ public final class MessageToolsCheck {
     check(MessageText.reply("> Sam: hi"," yes ",false).equals("> Sam: hi\nyes")&&MessageText.reply(null,"a",true).equals("a")&&MessageText.reply("> Sam: hi"," ",false).isEmpty()&&MessageText.reply("> Sam: hi"," ",true).equals("> Sam: hi"),"reply text");
     m.text="> Sam: hi";boolean answered=Arrays.equals(MessageText.splitQuote(m),new String[]{"Sam: hi",""});m.fileName="";check(answered&&Arrays.equals(MessageText.splitQuote(m),new String[]{"","> Sam: hi"}),"a file can answer a quote without words");
     check(PeerEngine.foldSearch("أَهْلاً إلى المدرسةِ").equals(PeerEngine.foldSearch("اهلا الي المدرسه")),"Arabic variants and vowel marks fold together");
+    check(PeerEngine.foldSearch("\u0645\u0633\u0624\u0648\u0644 \u0639\u0646 \u0634\u064A\u0621 \u0628\u0647\u064A\u0626\u0629").equals(PeerEngine.foldSearch("\u0645\u0633\u0648\u0648\u0644 \u0639\u0646 \u0634\u064A \u0628\u0647\u064A\u064A\u0647")),"hamza on waw, on ya and alone folds too");
     check(PeerEngine.foldSearch("HeLLo").equals("hello"),"case folds");
     SimpleDateFormat at=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.ROOT);long now=at.parse("2026-01-01 09:00").getTime();
     check(MessageText.dayLabel(now,now).equals("Today")&&MessageText.dayLabel(at.parse("2025-12-31 23:59").getTime(),now).equals("Yesterday")&&MessageText.dayLabel(at.parse("2025-12-30 00:00").getTime(),now).equals("Dec 30, 2025"),"day labels cross a year boundary");

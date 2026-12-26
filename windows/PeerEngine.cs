@@ -79,7 +79,7 @@ public sealed partial class PeerEngine : IDisposable
         identity=new SecureIdentity(directory,Id,protector);
         PurgeExpired();fromEarlierRun.UnionWith(messages.Where(m=>m.From==Id&&m.Status=="Queued").Select(m=>m.Id));
         ReconcileVoiceDrafts();
-        ReconcileFolderSources();
+        ReconcileFolderSources();ReconcileDeletedTransfers();
         // Two encrypted saves replace the legacy plaintext primary and backup without losing data.
         Save();Save();
     }
@@ -224,7 +224,7 @@ public sealed partial class PeerEngine : IDisposable
         // New work keeps this loop going, so it asks for the probe again: group sync must not wait for a pause.
         if(observed>=0)probe=deliveryPacing.Claim(p.Id,Environment.TickCount64,true,false).Probe;
         observed=Interlocked.Read(ref queueEpoch);await Deliver(p,probe);}while(Running&&session==generation&&observed!=Interlocked.Read(ref queueEpoch));}finally{if(sending.TryGetValue(p.Id,out var owner)&&owner==session)sending.TryRemove(p.Id,out _);if(Running&&session==generation&&observed!=Interlocked.Read(ref queueEpoch))StartDelivery(p,true);}});}
-    async Task TimerLoop(CancellationToken token){workerSession.Value=generation;while(!token.IsCancellationRequested){try{PurgeExpired();QueueAutomaticMedia();await Announce();NotifyPresence();StartDeliveries();await Task.Delay(2000,token);}catch(OperationCanceledException){break;}catch{try{await Task.Delay(500,token);}catch(OperationCanceledException){break;}}}}
+    async Task TimerLoop(CancellationToken token){workerSession.Value=generation;while(!token.IsCancellationRequested){try{PurgeExpired();RetryDeletedTransfers();QueueAutomaticMedia();await Announce();NotifyPresence();StartDeliveries();await Task.Delay(2000,token);}catch(OperationCanceledException){break;}catch{try{await Task.Delay(500,token);}catch(OperationCanceledException){break;}}}}
     async Task<TcpClient> Connect(string host,int peerPort){TcpClient client;CancellationToken token;lock(networkGate){if(!Running||workerSession.Value!=0&&workerSession.Value!=generation)throw new IOException("Network is offline.");token=stop.Token;client=new TcpClient(new IPEndPoint(bind,0)){NoDelay=true};activeClients.RemoveWhere(c=>c.Client?.SafeHandle.IsClosed??true);activeClients.Add(client);}try{using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(1800);await client.ConnectAsync(IPAddress.Parse(host),peerPort,timeout.Token);if(token.IsCancellationRequested)throw new IOException("Network is offline.");return client;}catch{client.Dispose();Untrack(client);throw;}}
     static async Task<string> Read(Stream stream)
     {

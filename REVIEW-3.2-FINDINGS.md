@@ -2,18 +2,25 @@
 
 Reviewed 2026-12-26 by Codex (Astra) and Claude, statically, over `92460ff..a04f8b3`. Every entry was
 checked in the code by both. Severity is the agreed one. The user chose to fix the High and Medium ones, done in
-3.3.1; the Low ones in the Open list wait. No way around device verification or the encrypted connection was found.
+3.3.1, and later the Low ones. No way around device verification or the encrypted connection was found.
 
 ## Open
 
-| Id | Where | Problem | Severity |
-|---|---|---|---|
-| A05 | Windows `DeleteTransfer` | Deleting a message whose file is in use leaves the encrypted file on disk | Low |
-| A09 | Windows `SetAvatar` | Removing the profile picture reaches others a few seconds late | Low |
-| UI-11 | Windows paste | Two pictures pasted within one second share a file name, and sending the second fails | Low |
-| A10 | `tests/run_parallel.py` | The default list leaves out `version_interop`, which needs a build of the previous release | Low |
-| A11, UI-12 | `RELEASE-NOTES-3.2.md` | Search ignores hamza on alef only, and the call window stays dark in the light theme; the notes say more | Low |
+None.
 
+## Fixed after 3.3.1, not in a release yet
+
+The five Low ones, asked for by the user on 2026-12-26. Every Windows change has a check that fails on 3.3.1.
+
+| Id | Where | Problem | What changed |
+|---|---|---|---|
+| A05 | Windows `DeleteTransfer` | Deleting a message whose file is in use left the encrypted file on disk | The app's own reads no longer block deletion; a download that is cut off cleans up after itself; what another program holds is tried again every two seconds while online, and at the next start |
+| A09 | Windows `SetAvatar` | Removing the profile picture reached others a few seconds late | A removal is sent at once, like a new picture |
+| UI-11 | Windows paste | Two pictures pasted within one second shared a file name, and sending the second failed | Each keeps its own file |
+| A10 | `tests/run_parallel.py` | The default list left out `version_interop` | It is in the list, and is reported as skipped when no build of the previous release is given |
+| A11, UI-12 | Search on both, `RELEASE-NOTES-3.2.md` | Search ignored hamza on alef only, and the call window stays dark in the light theme; the notes said more | Search and filters also ignore hamza on waw, on ya and alone. The call window is still always dark; the notes now say so |
+
+Found on the way: on Windows, deleting a file message before any file had been stored showed an error although the message was gone.
 ## Fixed in 3.3.1
 
 Each has a check in tests/, except where noted.

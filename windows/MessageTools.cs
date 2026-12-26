@@ -52,13 +52,13 @@ public static class MessageText
     }
 
     // Case-insensitive matching that also ignores Arabic vowel marks, tatweel and the letter
-    // variants people type interchangeably (أ إ آ ا, ى ي, ة ه).
+    // hamza and the letter variants people type interchangeably (أ إ آ ا, ى ي, ة ه).
     public static string Fold(string text)
     {
         var result=new StringBuilder(text.Length);
         foreach(var c in text){
-            if(c is >='\u064B' and <='\u065F' or '\u0670' or '\u0640')continue;
-            result.Append(c switch{'\u0622' or '\u0623' or '\u0625' or '\u0671'=>'\u0627','\u0649'=>'\u064A','\u0629'=>'\u0647',_=>char.ToLowerInvariant(c)});
+            if(c is >='\u064B' and <='\u065F' or '\u0670' or '\u0640' or '\u0621')continue;
+            result.Append(c switch{'\u0622' or '\u0623' or '\u0625' or '\u0671'=>'\u0627','\u0624'=>'\u0648','\u0649' or '\u0626'=>'\u064A','\u0629'=>'\u0647',_=>char.ToLowerInvariant(c)});
         }
         return result.ToString();
     }

@@ -8,13 +8,15 @@ package net.lanmsg.chat. Talks to 3.1 and opens its data; 3.1 also opens data wr
 - Two panes: conversations on the left with pictures, last message, time, unread count, pin and
   mute; the chat on the right with icon buttons, message bubbles, day separators and a composer
   that grows with the text.
-- Light, dark and system themes, changed from the menu without a restart, in every window.
+- Light, dark and system themes, changed from the menu without a restart, in every window
+  except the call window, which is always dark.
 - Arabic messages read right to left. Web links can be opened after a confirmation.
 
 ## Both platforms
 
 - Reply with a quote, copy, forward, save and delete for me, from the message menu.
-- Search inside a conversation, and a filter over the conversation list that ignores hamza.
+- Search inside a conversation, and a filter over the conversation list. Both ignore
+  hamza on alef.
 - Pinned conversations, muted notifications, last-message previews, jump to the latest message.
 - Windows also takes dropped files and pasted pictures. Android also receives shares from other apps.
 

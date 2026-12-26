@@ -48,6 +48,7 @@ static class MessageToolsCheck
   Check(cut.Length<=100&&cut.EndsWith('…')&&!char.IsHighSurrogate(cut[^2]),"excerpt is cut without breaking an emoji");
   Check(MessageText.Excerpt(m with{FileName=VoiceMarker.FileName("1")})=="Voice message"&&MessageText.Excerpt(m with{FileName="a.pdf"})=="a.pdf","file and voice excerpts");
   Check(MessageText.Fold("أَهْلاً إلى المدرسةِ")==MessageText.Fold("اهلا الي المدرسه"),"Arabic variants and vowel marks fold together");
+  Check(MessageText.Fold("\u0645\u0633\u0624\u0648\u0644 \u0639\u0646 \u0634\u064A\u0621 \u0628\u0647\u064A\u0626\u0629")==MessageText.Fold("\u0645\u0633\u0648\u0648\u0644 \u0639\u0646 \u0634\u064A \u0628\u0647\u064A\u064A\u0647"),"hamza on waw, on ya and alone folds too");
   Check(MessageText.Fold("HeLLo")=="hello","case folds");
   Check(MessageText.IsRightToLeft("123 - مرحبا hi")&&!MessageText.IsRightToLeft("hi مرحبا")&&!MessageText.IsRightToLeft("12:30 !")&&!MessageText.IsRightToLeft(""),"first strong character decides direction");
   Check(MessageText.IsRightToLeft("שלום")&&!MessageText.IsRightToLeft("😀 ok"),"Hebrew and emoji direction");
@@ -80,12 +81,17 @@ static class MessageToolsCheck
    Check(unread==1&&e.ConversationSummaries()[peer].Unread==0&&e.Messages(peer).Any(m=>m.Id==kept.Id),"delete removes one message and its unread count");
    Check(e.Pending==2,"both group recipients were queued");e.DeleteMessage(e.Id,groupMessage.Id);Check(e.Pending==0&&e.Messages(group).Length==0,"deleting a group message cancels every queued copy");
    e.DeleteMessage(peer,Guid.NewGuid().ToString());
+   e.DeleteMessage(peer,hits[0].Message.Id);Check(e.Search(peer,"report").Length==0,"a file that was never downloaded can be deleted");
   }
   foreach(var name in new[]{"state.txt","state.txt.bak"}){
    var text=System.Text.Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(Path.Combine(root,name))[7..]));
    Check(!text.Contains("M\t"+target.Id)&&text.Contains("H\t"+peer+"/"+target.Id),name+" no longer holds the deleted message");
   }
-  using var again=new PeerEngine(root,"x",protector);Check(again.Messages(peer).All(m=>m.Id!=target.Id)&&Hidden(again).Contains(peer+"/"+target.Id),"delete survives restart");
+  // Files that a deleted message could not take with it go at the next start, and only those.
+  var files=Path.Combine(root,"attachments");string Stored(string id,string end=".sec")=>Path.Combine(files,peer+"-"+id+end);var unknown=Guid.NewGuid().ToString();
+  Directory.CreateDirectory(Stored(target.Id,".sec.parts"));foreach(var path in new[]{Stored(target.Id),Stored(target.Id,".sec.source"),Path.Combine(Stored(target.Id,".sec.parts"),"0.sec"),Stored(kept.Id),Stored(unknown),Path.Combine(files,"notes.sec")})File.WriteAllText(path,"x");
+  using var again=new PeerEngine(root,"x",protector);Check(Directory.GetFileSystemEntries(files).Select(Path.GetFileName).Order().SequenceEqual(new[]{Stored(kept.Id),Stored(unknown),Path.Combine(files,"notes.sec")}.Select(Path.GetFileName).Order()),"a start removes what deleted messages left behind, and nothing else");
+  Check(again.Messages(peer).All(m=>m.Id!=target.Id)&&Hidden(again).Contains(peer+"/"+target.Id),"delete survives restart");
  }
  [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Field,Name="queueEpoch")] static extern ref long QueueEpoch(PeerEngine e);
  static T Private<T>(PeerEngine e,string method,params object?[] values)=>(T)typeof(PeerEngine).GetMethod(method,Flags)!.Invoke(e,values)!;
@@ -218,10 +224,18 @@ static class MessageToolsCheck
   // A file sent as the whole answer keeps its quote, which a forward leaves out.
   b.QueueFile(a.Id,"> A: which one?","answer.png",picture);await Until(()=>a.Messages(b.Id).Any(m=>m.FileName=="answer.png"&&a.HasAttachment(m)),"a file answers a quote");
   await a.ForwardAsync(a.Messages(b.Id).Last(m=>m.FileName=="answer.png"),b.Id);Check(a.Messages(b.Id).Last() is {FileName:"answer.png",Text:""} sent&&sent.From==a.Id,"and is forwarded without it");
+  // Deleting a message whose file is in use: by this app, by another program, and by its own download.
+  async Task<(PeerEngine.Message Message,string Parts)> Arrived(string name){b.QueueFile(a.Id,"",name,picture);await Until(()=>a.Messages(b.Id).Any(m=>m.FileName==name&&a.HasAttachment(m)&&!a.Downloading(m)),name+" arrives");var m=a.Messages(b.Id).Last(m=>m.FileName==name);return (m,AttachmentPath(a,m)+".parts");}
+  var (held,heldParts)=await Arrived("held.png");using(var reading=Private<Stream>(a,"OpenContent",held)){Check(reading.ReadByte()==picture[0],"the file is being read");a.DeleteMessage(held.From,held.Id);Check(!Directory.Exists(heldParts),"deleting removes a file this app is reading");}
+  var (locked,lockedParts)=await Arrived("locked.png");using(new FileStream(Path.Combine(lockedParts,"0.sec"),FileMode.Open,FileAccess.Read,FileShare.Read)){a.DeleteMessage(locked.From,locked.Id);Check(File.Exists(Path.Combine(lockedParts,"0.sec")),"another program holds the file");}
+  await Until(()=>!Directory.Exists(lockedParts),"and it goes once that program lets go",8);
+  var large=new byte[60_000_000];b.QueueFile(a.Id,"","large.png",large);await Until(()=>a.Messages(b.Id).Any(m=>m.FileName=="large.png"),"a large picture is offered");var coming=a.Messages(b.Id).Last(m=>m.FileName=="large.png");var comingParts=AttachmentPath(a,coming)+".parts";
+  await Until(()=>Directory.Exists(comingParts)&&Directory.EnumerateFiles(comingParts,"*.tmp").Any(),"and is being downloaded");a.DeleteMessage(coming.From,coming.Id);await Until(()=>!a.Downloading(coming)&&!Directory.Exists(comingParts),"deleting it stops the download and leaves nothing",8);
   // Receipts and avatars still travel promptly from an idle state.
   await Task.Delay(3000);a.Queue(b.Id,"receipt check");await Until(()=>b.Messages(a.Id).Any(m=>m.Text=="receipt check"),"message from idle",3);
   b.MarkRead(a.Id);await Until(()=>a.Messages(b.Id).Any(m=>m.Text=="receipt check"&&m.Status=="Seen"),"receipt from idle",6);
   await Task.Delay(1500);b.SetAvatar([1,2,3,4]);await Until(()=>a.PeerAvatar(b.Id)?.Length==4,"new picture from idle",4);
+  await Task.Delay(1500);b.SetAvatar(null);await Until(()=>a.PeerAvatar(b.Id)==null,"a removed picture from idle",4);
   await Task.Delay(3000);long probes=a.DeliveryProbes,passes=a.DeliveryPasses;await Task.Delay(16000);
   long idleProbes=a.DeliveryProbes-probes;Check(idleProbes is >=1 and <=3&&a.DeliveryPasses-passes==idleProbes,"16 idle seconds use at most three probes, saw "+idleProbes);
   Check(a.Peers.Single().Online&&b.Peers.Single().Online,"both stay online while idle");

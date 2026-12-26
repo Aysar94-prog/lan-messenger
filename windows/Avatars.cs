@@ -5,8 +5,8 @@ public sealed partial class PeerEngine
     public byte[]? Avatar{get{lock(gate){if(!File.Exists(AvatarPath))return null;try{return protector.Unprotect(File.ReadAllBytes(AvatarPath));}catch{return null;}}}}
     public void SetAvatar(byte[]? data)
     {
-        lock(gate){var path=AvatarPath;if(data==null){if(File.Exists(path))File.Delete(path);Notify();return;}
-        var tmp=path+".tmp";File.WriteAllBytes(tmp,protector.Protect(data));File.Move(tmp,path,true);}Notify();
+        lock(gate){var path=AvatarPath;if(data==null){if(File.Exists(path))File.Delete(path);}
+        else{var tmp=path+".tmp";File.WriteAllBytes(tmp,protector.Protect(data));File.Move(tmp,path,true);}}Notify();
         foreach(var p in Peers)deliveryPacing.Reset(p.Id);WakeDelivery();
     }
     // A peer's photo, once they've sent it over a verified connection — never fetched or guessed, only what they pushed us.
