@@ -1,3 +1,6 @@
+2026-12-26 +02:00 Claude — WHOLE APP REVIEWED WITH ASTRA. No change to this platform's code. 42 open findings over all
+platforms, 7 High, in REVIEW-3.3.3-FINDINGS.md; nothing fixed, the user chooses. No security review was completed.
+
 2026-12-26 +02:00 Claude — RELEASE 3.3.2 WINDOWS AND ANDROID: WINDOWS FILE DIALOGS, PREVIEW CARD.
 Implemented, chosen by the user: File and Fast file ask "File…" or "Folder…" and open the Windows dialog for it
 (ChatWindowAttachments.cs: BuildAttachMenu, ChooseAttachment); the app's own picker, AttachmentPicker.cs, is

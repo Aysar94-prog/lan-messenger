@@ -1,3 +1,6 @@
+2026-12-26 +02:00 Claude — WHOLE APP REVIEWED WITH ASTRA. No change to this platform's code. 42 open findings over all
+platforms, 7 High, in REVIEW-3.3.3-FINDINGS.md; nothing fixed, the user chooses. No security review was completed.
+
 2026-12-26 +02:00 Claude — RELEASE 3.3.3 WINDOWS: THE CHAT KEEPS ITS PLACE WHEN THE WINDOW WIDTH CHANGES.
 Implemented: the fix of the entry below, released. Windows only; Android stays at 3.3.2 (code 112), unchanged.
 LM4, LMSTORE4, verification rules and the shared engine unchanged.

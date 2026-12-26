@@ -1,3 +1,15 @@
+2026-12-26 +02:00 Claude — LINUX 3.3.3 BUILT WITH THE CURRENT ENGINE; WHOLE APP REVIEWED WITH ASTRA.
+Implemented: Linux version 3.3.3 with the shared engine of Windows 3.3.3; About shows the project file's version.
+The packages are now written by linux/package.py, on Windows or Linux; package.sh calls it. New: tests/LinuxWindow.
+Verified on Windows: publish 0 errors; the real Linux window with disposable profiles, 19 checks; engine self-test,
+29 checks, up to the sound step, which needs Linux; packages 22 checks, .deb and archive against the build byte for byte.
+NOT run on Linux at all: start, keyring, sound, calls, camera, notifications, install, upgrade from 3.1.0.
+Known fault: a recorded voice message cannot be sent from Linux (also in 3.1.0's code). Not installed on the mini PC.
+Review: 42 open findings, 7 High, in REVIEW-3.3.3-FINDINGS.md. Nothing fixed; the user chooses. Astra's security part was
+stopped by OpenAI's filter, so there was no security review.
+Outputs: ../outputs/new/LAN-Messenger-Linux-3.3.3. The 3.1.0 release folder is no longer on this disk.
+Evidence: ../outputs/.build/linux-release-3.3.3, ../outputs/.build/review-astra-all-20261226. Not pushed.
+Commands: in linux/README.md; then python tests/LinuxWindow/check_package.py <build folder>.
 2026-12-26: the shared C# engine changed for 3.3.2 (files of deleted messages that are in use, picture removal sent
 at once, search ignores every hamza). The Linux app compiles with it (0 warnings, 0 errors) but was not run or packaged.
 2026-12-26: the shared C# engine changed for 3.3.1 (regular checks during continuous sending, presence kept
@@ -86,7 +98,7 @@ test tunnels were closed. No firewall policy was changed.
 
 ## Artifacts and reproduction
 
-Local ready release: ../outputs/new/LAN-Messenger-Linux-3.1.0-build1/.
+Local release then: ../outputs/new/LAN-Messenger-Linux-3.1.0-build1/ (no longer on this disk, 2026-12-26).
 Remote build: /home/aysar/lan-messenger/outputs/.build/linux-release-3.1.0-build1/.
 Installed: /opt/lan-messenger; launcher /usr/bin/lan-messenger.
 Default mini profile: /home/aysar/.local/share/lan-messenger.

@@ -9,6 +9,8 @@ namespace LanMessenger;
 internal static class Program
 {
     public static string DataDirectory {get;private set;}="";
+    // The one version number is in the project file.
+    public static readonly string Version=typeof(Program).Assembly.GetName().Version!.ToString(3);
     [STAThread]
     public static int Main(string[] args)
     {

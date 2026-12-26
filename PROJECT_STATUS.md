@@ -1,3 +1,15 @@
+2026-12-26 +02:00 Claude — LINUX 3.3.3 BUILT WITH THE CURRENT ENGINE; WHOLE APP REVIEWED WITH ASTRA.
+Implemented: Linux version 3.3.3 with the shared engine of Windows 3.3.3; About shows the project file's version.
+The packages are now written by linux/package.py, on Windows or Linux; package.sh calls it. New: tests/LinuxWindow.
+Verified on Windows: publish 0 errors; the real Linux window with disposable profiles, 19 checks; engine self-test,
+29 checks, up to the sound step, which needs Linux; packages 22 checks, .deb and archive against the build byte for byte.
+NOT run on Linux at all: start, keyring, sound, calls, camera, notifications, install, upgrade from 3.1.0.
+Known fault: a recorded voice message cannot be sent from Linux (also in 3.1.0's code). Not installed on the mini PC.
+Review: 42 open findings, 7 High, in REVIEW-3.3.3-FINDINGS.md. Nothing fixed; the user chooses. Astra's security part was
+stopped by OpenAI's filter, so there was no security review.
+Outputs: ../outputs/new/LAN-Messenger-Linux-3.3.3. The 3.1.0 release folder is no longer on this disk.
+Evidence: ../outputs/.build/linux-release-3.3.3, ../outputs/.build/review-astra-all-20261226. Not pushed.
+Commands: in linux/README.md; then python tests/LinuxWindow/check_package.py <build folder>.
 2026-12-26 +02:00 Claude — RELEASE 3.3.3 WINDOWS: THE CHAT KEEPS ITS PLACE WHEN THE WINDOW WIDTH CHANGES.
 Implemented: the fix of the entry below, released. Windows only; Android stays at 3.3.2 (code 112), unchanged.
 LM4, LMSTORE4, verification rules and the shared engine unchanged.

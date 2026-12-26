@@ -39,7 +39,7 @@ public sealed class MainWindow : Window
         Background=Brush.Parse("#F3F5F9");FontFamily=new FontFamily("Inter, Noto Sans, DejaVu Sans");
         var iconPath=Path.Combine(AppContext.BaseDirectory,"lan-messenger.ico");if(File.Exists(iconPath))Icon=new WindowIcon(iconPath);
         toolbar.Children.Add(Act("Add by IP",AddAddress));toolbar.Children.Add(Act("New group",NewGroup));toolbar.Children.Add(Act("Profile",Profile));toolbar.Children.Add(Act("Online / Offline",ToggleOnline));toolbar.Children.Add(Act("Refresh",async()=>{if(engine!=null)await engine.Announce();}));
-        toolbar.Children.Add(Act("About",()=>Notice("LAN Messenger for Linux","Version 3.1.0 • Linux Mint x64\nNative Linux frontend using the existing LAN Messenger engine.\nText, groups, files, voice messages and calls use the existing peer protocols.")));
+        toolbar.Children.Add(Act("About",()=>Notice("LAN Messenger for Linux",$"Version {Program.Version} • Linux Mint x64\nNative Linux frontend using the existing LAN Messenger engine.\nText, groups, files, voice messages and calls use the existing peer protocols.")));
         var top=new StackPanel{Spacing=8,Margin=new Thickness(18,14)};top.Children.Add(new TextBlock{Text="LAN Messenger",FontSize=25,FontWeight=FontWeight.Bold,Foreground=Brush.Parse("#204D8E")});top.Children.Add(toolbar);
         var sidebar=new DockPanel{Margin=new Thickness(12,0,10,12),MinWidth=250};
         var foot=new StackPanel{Spacing=8,Margin=new Thickness(8)};foot.Children.Add(identity);foot.Children.Add(status);DockPanel.SetDock(foot,Dock.Bottom);sidebar.Children.Add(foot);sidebar.Children.Add(people);
@@ -91,7 +91,7 @@ public sealed class MainWindow : Window
             .Concat(engine.Groups.Select(g=>new Person(g.Id,$"▣  {g.Name}\nGroup • {g.Members.Length} members"))).ToArray();
         var signature=string.Join("|",rows.Select(r=>r.Id+r.Label));
         if(signature!=peopleSignature){refreshing=true;people.ItemsSource=rows;people.SelectedItem=rows.FirstOrDefault(r=>r.Id==selected);refreshing=false;peopleSignature=signature;}
-        identity.Text=$"{engine.Name}\n{engine.NetworkState} • Linux 3.1";status.Text=engine.LastConnectionError.Length>0?$"{engine.Pending} queued • A peer connection closed. Retry if a message remains queued.":$"{engine.Pending} queued";
+        identity.Text=$"{engine.Name}\n{engine.NetworkState} • Linux {Program.Version}";status.Text=engine.LastConnectionError.Length>0?$"{engine.Pending} queued • A peer connection closed. Retry if a message remains queued.":$"{engine.Pending} queued";
         heading.Text=selected==null?"Choose a contact to start chatting":engine.DisplayName(selected);
         if(selected==null){if(rendered!="welcome"){ClearFeed();feed.Children.Add(new TextBlock{Text="Private messages on your local network\n\nDevices appear automatically. You can also add a device by IP.\nVerify each device by comparing its complete safety code.\n\nNo accounts or cloud server required.",TextWrapping=TextWrapping.Wrap,FontSize=17,Foreground=Brush.Parse("#54657D")});rendered="welcome";}return;}
         var page=engine.RecentMessages(selected,limit);var stamp=selected+":"+string.Join('|',page.Items.Select(m=>m.Id+m.Status+engine.HasAttachment(m)));

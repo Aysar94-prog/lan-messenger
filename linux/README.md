@@ -1,15 +1,18 @@
-# LAN Messenger for Linux Mint — 3.1.0
+# LAN Messenger for Linux Mint — 3.3.3
 
-Native Linux desktop client, built from the LAN Messenger 3.1 engine. Primary target:
-Linux Mint 22.x x64, tested on Linux Mint 22.3 XFCE/X11. This is the first Linux port.
+Native Linux desktop client, built from the LAN Messenger 3.3.3 engine. Primary target:
+Linux Mint 22.x x64. The first release, 3.1.0, was tested on Linux Mint 22.3 XFCE/X11; 3.3.3 was built on
+Windows and has not run on Linux yet. See RELEASE-NOTES-LINUX-3.3.3.md and `linux/STATUS.md`.
 
 ## Install
 
 Install the supplied package from the folder containing it:
 
 ```sh
-sudo apt install ./lan-messenger_3.1.0_amd64.deb
+sudo apt install ./lan-messenger_3.3.3_amd64.deb
 ```
+
+Quit the running app first when you update. Your identity, history and keyring entry stay as they are.
 
 Launch **LAN Messenger** from the application menu, or run `lan-messenger`.
 No separate .NET installation is needed; .NET runtime 9.0.22 is bundled. The self-contained portable archive can
@@ -56,14 +59,16 @@ the profile or keyring manually can permanently lose identity and history.
 ## Build and verification
 
 Requires the SDK pinned by `global.json` (9.0.305), network access for the pinned
-Avalonia/Linux runtime packages, and the native dependencies in `package.sh`.
+Avalonia/Linux runtime packages, and Python 3 (with Pillow, or ImageMagick) for the packages.
 
 ```sh
 bash linux/build.sh
 bash linux/package.sh
 ```
 
-Generated output lives in sibling `outputs/.build/linux-release`. For diagnostics,
+Generated output lives in sibling `outputs/.build/linux-release`. On Windows, run the `dotnet publish` line of
+`build.sh` with `-o <build root>/app`, then `python linux/package.py <build root>`; the packages are the same kind.
+`tests/LinuxWindow` starts the real Linux window on Windows with a stand-in for the keyring. For diagnostics,
 use an isolated disposable profile, never your production data:
 
 ```sh
