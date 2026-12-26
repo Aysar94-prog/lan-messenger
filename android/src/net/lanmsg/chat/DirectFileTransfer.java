@@ -121,7 +121,7 @@ final class DirectFileTransfer {
         finish(e,m,key,file,reference,fast);
       }
     }catch(IOException failure){e.downloadNote(m,String.valueOf(failure.getMessage()));throw failure;}
-    finally{e.downloads.remove(key);e.downloadSockets.remove(key);e.lastReportedPercent.remove(m.id);e.workerSession.remove();e.notifyChanged();}
+    finally{if(!e.retained(m))TransferManager.discardPrivate(e,m);e.downloads.remove(key);e.downloadSockets.remove(key);e.lastReportedPercent.remove(m.id);e.workerSession.remove();e.notifyChanged();}
   }
   static MessageDigest sha()throws IOException {try{return MessageDigest.getInstance("SHA-256");}catch(GeneralSecurityException failure){throw new IOException(failure);}}
   static void finish(PeerEngine e,PeerEngine.Message m,String key,DownloadDestination.FileHandle file,String reference,boolean fast)throws IOException {

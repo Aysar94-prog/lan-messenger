@@ -7,6 +7,7 @@ class Check
  [STAThread] static void Main(string[] args)
  {
   ApplicationConfiguration.Initialize();
+  if(args.Contains("--gallery")){Gallery.Run(args[0]);return;}
   var root=Path.Combine(Path.GetFullPath(args[0]),"ui-"+Guid.NewGuid().ToString("N"));
   var type=Assembly.Load("LanMessenger").GetType("LanMessenger.ChatWindow")!;
   using var form=(Form)Activator.CreateInstance(type,new object?[]{root,new TestProtector(root)})!;
@@ -114,11 +115,11 @@ class Check
         await Task.Delay(30);
       }
       panel.AutoScrollPosition=new Point(0,panel.VerticalScroll.Maximum);await Task.Delay(30);
-      var visibleCards=panel.Controls.Cast<Control>().ToArray();
+      var visibleCards=panel.Controls.Cast<Control>().Where(c=>c is FlowLayoutPanel).ToArray(); // Day separators and the row spacer are not cards.
       for(int i=0;i<visibleCards.Length;i++){
         var card=visibleCards[i];
         if(card.Region!=null)throw new Exception("Scrolling card must not use a native window region");
-        if(card.Controls[0].Height>50)throw new Exception("Sender row retained default blank height");
+        if(card.Controls[0] is not PictureBox&&card.Controls[0].Height>50)throw new Exception("Sender row retained default blank height");
         if(i>0&&card.Top<visibleCards[i-1].Bottom)throw new Exception("Cards overlap after chat switch");
         foreach(var actions in card.Controls.OfType<FlowLayoutPanel>().Where(p=>p.Controls.OfType<Button>().Any()))
           if(actions.Height>60)throw new Exception("File actions retained default blank height");
@@ -322,8 +323,11 @@ class Check
     Call("RestoreWindow",remote.Id);((TextBox)Field("composer")).Text="Queued while explicitly offline";await CallAsync("Send");
      if(!engine.Messages(remote.Id).Any(m=>m.Text=="Queued while explicitly offline"&&m.Status=="Queued"))throw new Exception("Offline UI blocked queued message");
      Console.WriteLine("PASS: toolbar and tray synchronize Offline, persist it, and keep local queued sends usable");
+     // The app itself may be in use on this computer. Its listener is then the occupied one, and
+     // the final reconnect cannot be exercised without stopping it, so it is reported as skipped.
+     bool heldElsewhere=System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e=>e.Port==PeerEngine.MessagePort);
      using(var occupiedPort=new TcpListener(IPAddress.Any,PeerEngine.MessagePort)){
-       occupiedPort.Start();
+       if(!heldElsewhere)occupiedPort.Start();
        ((Button)Field("connection")).PerformClick();
        if(engine.Running||engine.NetworkState!="Offline"||!(bool)Field("requestedOnline")||
           !((Button)Field("connection")).Text.Equals("Retry online")||
@@ -334,6 +338,7 @@ class Check
          throw new Exception("Bind failure lost Online intent, error, or retry action");
        Console.WriteLine("PASS: occupied listener leaves preferred Online, actual Offline and bind error with synchronized Retry online controls");
      }
+     if(heldElsewhere){Console.WriteLine("SKIP: Retry online after the port is released (port "+PeerEngine.MessagePort+" is held by another program)");return;}
      ((Button)Field("connection")).PerformClick();
      if(!engine.Running||engine.NetworkState!="Online"||!(bool)Field("requestedOnline")||
         ((Button)Field("connection")).Text!="Go offline"||((ToolStripMenuItem)Field("trayConnection")).Text!="Go offline"||

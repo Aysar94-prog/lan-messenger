@@ -107,7 +107,7 @@ sealed partial class ChatWindow
     // not a change to the underlying grant, so the next call to this contact asks again.
     void ConfirmTrustedCall(string peerId)
     {
-        using var prompt = new Form
+        using var prompt = new ThemedForm
         {
             Text = "Call", FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
             MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(360, 130), Font = Font
@@ -117,8 +117,8 @@ sealed partial class ChatWindow
             Text = "You hold a trusted call grant for this device. Use it for this call?",
             AutoSize = false, Size = new Size(336, 50), Location = new Point(12, 12)
         });
-        var trusted = new Button { Text = "Call as trusted", DialogResult = DialogResult.Yes, Location = new Point(12, 75), Size = new Size(160, 32) };
-        var regular = new Button { Text = "Call normally", DialogResult = DialogResult.No, Location = new Point(188, 75), Size = new Size(160, 32) };
+        var trusted = new RoundButton { Text = "Call as trusted", Primary = true, DialogResult = DialogResult.Yes, Location = new Point(12, 75), Size = new Size(160, 32) };
+        var regular = new RoundButton { Text = "Call normally", DialogResult = DialogResult.No, Location = new Point(188, 75), Size = new Size(160, 32) };
         prompt.Controls.Add(trusted); prompt.Controls.Add(regular);
         prompt.AcceptButton = trusted; prompt.CancelButton = null;
         var result = prompt.ShowDialog(this);
@@ -350,7 +350,7 @@ sealed partial class ChatWindow
         var peerName = engine.Peers.FirstOrDefault(p => p.Id == snap.PeerId)?.Name ?? snap.PeerId;
         if (callView == null && !snap.State.Terminal())
         {
-            callView = new CallView(peerName, isIncoming: snap.State == CallProtocol.State.IncomingRinging);
+            callView = new CallView(peerName, isIncoming: snap.State == CallProtocol.State.IncomingRinging) { Icon = Icon };
             AttachCallViewHandlers(callView, isIncoming: snap.State == CallProtocol.State.IncomingRinging);
             callController?.AttachVideoSinks(callView.LocalFrameSink, callView.RemoteFrameSink);
             callView.Show(this);

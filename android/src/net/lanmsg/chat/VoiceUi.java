@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.net.Uri;
 import android.provider.Settings;
 import android.widget.Button;
@@ -166,12 +165,15 @@ final class VoiceUi {
   static void sendVoiceDraftClicked(MainActivity activity, String draftId) {
     PeerEngine e = activity.engine(); if (e == null) return;
     PeerEngine.VoiceDraft draft = e.getVoiceDraft(draftId);
-    String caption = draft != null && activity.selected != null && activity.selected.equals(draft.conversationId) && activity.composer != null ? activity.composer.getText().toString() : "";
+    String typed = draft != null && activity.selected != null && activity.selected.equals(draft.conversationId) && activity.composer != null ? activity.composer.getText().toString() : "";
+    final String quote = draft == null ? null : activity.replies.get(draft.conversationId), caption = MessageText.reply(quote, typed);
+    if (caption.length() > MessageText.MAX_LENGTH) { activity.tooLong(caption.length()); return; }
     new Thread(() -> {
       try {
         e.sendVoiceDraft(draftId, caption);
         activity.ui.post(() -> {
           if (activity.selected != null && activity.composer != null) { activity.composer.setText(""); activity.drafts.remove(activity.selected); }
+          if (draft != null) { activity.replySent(draft.conversationId, quote, caption); if (draft.conversationId.equals(activity.selected)) { activity.leaveHistory(); activity.stickToEnd = true; } }
           activity.lastVoicePanel = ""; renderVoicePanel(activity); activity.lastSignature = ""; activity.render();
         });
       } catch (Exception ex) { activity.ui.post(() -> { if (!activity.isFinishing() && !activity.isDestroyed()) activity.problem(ex); }); }
@@ -206,14 +208,14 @@ final class VoiceUi {
     activity.releaseImages(activity.attachmentDraft); activity.attachmentDraft.removeAllViews();
     if (recordingHere) {
       activity.attachmentDraft.setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6));
-      activity.attachmentDraft.setBackground(activity.bg(Color.rgb(255, 235, 235)));
+      activity.attachmentDraft.setBackground(activity.bg(activity.theme.recording));
       android.widget.TextView clockLabel = activity.label(formatElapsed(System.currentTimeMillis() - activity.recordingStartedAtMs), 15);
       clockLabel.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE); // proactively announced as it ticks, unlike Windows' documented W09 limitation here.
       activity.attachmentDraft.addView(clockLabel);
       Button stop = activity.button("⏹"); stop.setContentDescription("Stop recording"); stop.setOnClickListener(v -> stopVoiceRecording(activity)); activity.attachmentDraft.addView(stop);
     } else if (draft != null) {
       activity.attachmentDraft.setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6));
-      activity.attachmentDraft.setBackground(activity.bg(Color.rgb(235, 240, 250)));
+      activity.attachmentDraft.setBackground(activity.bg(activity.theme.draft));
       boolean sendable = e != null && e.voiceDraftSendable(draft.id);
       String playKey = "draft:" + draft.id; final String dId = draft.id; final long durationMs = draft.durationMs;
       android.widget.TextView durationLabel = activity.label(VoicePlayback.playbackText(activity, playKey, durationMs) + (sendable ? "" : "  ·  This conversation can no longer receive messages"), 14);

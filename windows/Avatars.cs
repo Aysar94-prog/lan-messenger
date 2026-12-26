@@ -7,6 +7,7 @@ public sealed partial class PeerEngine
     {
         lock(gate){var path=AvatarPath;if(data==null){if(File.Exists(path))File.Delete(path);Notify();return;}
         var tmp=path+".tmp";File.WriteAllBytes(tmp,protector.Protect(data));File.Move(tmp,path,true);}Notify();
+        foreach(var p in Peers)deliveryPacing.Reset(p.Id);WakeDelivery();
     }
     // A peer's photo, once they've sent it over a verified connection — never fetched or guessed, only what they pushed us.
     string PeerAvatarPath(string peerId)=>Path.Combine(Path.GetDirectoryName(file)!,"avatars",peerId+".sec");

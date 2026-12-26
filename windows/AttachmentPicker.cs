@@ -2,12 +2,12 @@ namespace LanMessenger;
 
 // The stock OpenFileDialog only commits files and FolderBrowserDialog only folders.
 // Keep one selection workflow for both existing transfer actions instead of mode toggles.
-internal sealed class AttachmentPicker : Form
+internal sealed class AttachmentPicker : ThemedForm
 {
     readonly TextBox address = new() { Dock = DockStyle.Fill, AccessibleName = "Folder or file path" };
     readonly ListView entries = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false, VirtualMode = true, AccessibleName = "Files and folders" };
     readonly Label hint = new() { AutoSize = false, Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-    readonly Button select = new() { Text = "Select", AutoSize = true, Enabled = false };
+    readonly RoundButton select = new() { Text = "Select", AutoSize = true, Enabled = false, Primary = true };
     string current = "";
     int navigation;
     Item[] listedItems=[];
@@ -25,7 +25,7 @@ internal sealed class AttachmentPicker : Form
         layout.RowStyles.Add(new(SizeType.Percent, 100)); layout.RowStyles.Add(new(SizeType.Absolute, 48));
         var location = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
         location.ColumnStyles.Add(new(SizeType.Absolute, 58)); location.ColumnStyles.Add(new(SizeType.Percent, 100)); location.ColumnStyles.Add(new(SizeType.Absolute, 58));
-        var up = new Button { Text = "Up", Dock = DockStyle.Fill }; var go = new Button { Text = "Go", Dock = DockStyle.Fill };
+        var up = new RoundButton { Text = "Up", Dock = DockStyle.Fill }; var go = new RoundButton { Text = "Go", Dock = DockStyle.Fill };
         location.Controls.Add(up, 0, 0); location.Controls.Add(address, 1, 0); location.Controls.Add(go, 2, 0);
         layout.Controls.Add(location, 0, 0);
         layout.Controls.Add(new Label { Text = "Select a file or folder. Double-click a folder to browse it. Folders are sent as ZIPs.", AutoSize = true, Dock = DockStyle.Fill }, 0, 1);
@@ -34,7 +34,7 @@ internal sealed class AttachmentPicker : Form
         var footer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new(0, 8, 0, 0) };
         footer.ColumnStyles.Add(new(SizeType.Percent, 100)); footer.ColumnStyles.Add(new(SizeType.AutoSize));
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new RoundButton { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         buttons.Controls.AddRange([select, cancel]);footer.Controls.Add(hint, 0, 0);footer.Controls.Add(buttons, 1, 0);
         layout.Controls.Add(footer, 0, 3);Controls.Add(layout);CancelButton = cancel;AcceptButton = select;
         select.Click += (_, _) => CommitSelection();

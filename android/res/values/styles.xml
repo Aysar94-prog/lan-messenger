@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Theme.java picks AppLight or AppDark by name. AppTheme only covers the moment before that,
+     so the window opens in the system's own light or dark colour instead of flashing white. -->
+<resources>
+  <style name="AppLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#1D56C9</item>
+    <item name="android:windowBackground">@color/window_light</item>
+    <item name="android:statusBarColor">@color/header_light</item>
+  </style>
+  <style name="AppDark" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">#9CC0FF</item>
+    <item name="android:colorBackgroundFloating">#1E242E</item>
+    <item name="android:windowBackground">@color/window_dark</item>
+    <item name="android:statusBarColor">@color/header_dark</item>
+  </style>
+  <style name="AppTheme" parent="@style/AppLight" />
+</resources>

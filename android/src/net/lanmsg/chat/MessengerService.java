@@ -331,6 +331,8 @@ public class MessengerService extends Service {
       };
       peer.received=m->{
         String conversation=m.groupId.isEmpty()?m.from:m.groupId;String sender=peer.displayName(conversation);
+        // Muted: still delivered and counted as unread, only without a notification.
+        if(ConversationPrefs.has(this,ConversationPrefs.MUTED,conversation))return;
         PendingIntent open=PendingIntent.getActivity(this,conversation.hashCode(),new Intent(this,MainActivity.class).setAction(conversation).putExtra("conversation",conversation).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification n=new Notification.Builder(this,"messages").setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle(sender).setContentText("New encrypted message").setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).build();
         manager.notify((m.id.hashCode()&0x7ffffffc)+2,n);

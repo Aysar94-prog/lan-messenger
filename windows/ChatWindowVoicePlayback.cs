@@ -8,6 +8,9 @@ sealed partial class ChatWindow
     // WhatsApp-style icon glyphs instead of text labels, matching Android 2.2.3's identical change.
     const string PlayIcon="▶",PauseIcon="⏸";
 
+    // The caption stays the readable state; the drawn icon comes from the icon font.
+    void ShowPlaying(RoundButton button,string key){bool playing=activePlayerKey==key&&activePlayer is {Playing:true};button.Text=playing?PauseIcon:PlayIcon;button.Glyph=playing?"\uE769":"\uE768";}
+
     VoicePlayer? activePlayer;
     string? activePlayerKey;
     Action? activePlayerUiRefresh;
@@ -52,15 +55,17 @@ sealed partial class ChatWindow
     // already takes an absolute position, so the bar's Value maps onto it directly. The bar's own
     // Tag doubles as a "user is dragging" flag: UpdateSeekBar must not fight the user's mouse by
     // snapping the position back on every tick while a drag is in progress.
-    TrackBar BuildSeekBar(string key)
+    SeekBar BuildSeekBar(string key)
     {
-        var bar=new TrackBar{Minimum=0,Maximum=1,TickStyle=TickStyle.None,Width=180,Height=30,AccessibleName="Seek within this voice message"};
+        var bar=new SeekBar{Minimum=0,Maximum=1,Width=S(210),Height=S(20),Margin=new Padding(0,S(2),0,0),AccessibleName="Seek within this voice message"};
         bar.Tag=false;
         bar.MouseDown+=(_,_)=>bar.Tag=true;
         bar.MouseUp+=(_,_)=>{
             bar.Tag=false;
             if(activePlayerKey==key&&activePlayer!=null)try{activePlayer.Seek(bar.Value);}catch{}
         };
+        // Arrow keys move the native slider; apply that to the player as well.
+        bar.KeyUp+=(_,_)=>{if(activePlayerKey==key&&activePlayer!=null)try{activePlayer.Seek(bar.Value);}catch{}};
         return bar;
     }
 

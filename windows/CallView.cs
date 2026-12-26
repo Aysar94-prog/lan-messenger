@@ -50,44 +50,44 @@ sealed class CallView : Form
     readonly Label nameLabel = new() { AutoSize = false, Dock = DockStyle.Top, Height = 40, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 16, FontStyle.Bold) };
     readonly Label stateLabel = new() { AutoSize = false, Dock = DockStyle.Top, Height = 30, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 11) };
     readonly Label hintLabel = new() { AutoSize = false, Dock = DockStyle.Top, Height = 40, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.DimGray, Font = new Font("Segoe UI", 9) };
-    readonly Label avatar = new() { AutoSize = false, Size = new Size(96, 96), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 30, FontStyle.Bold), ForeColor = Color.White, BackColor = Color.FromArgb(61, 90, 153) };
-    readonly Panel voiceStage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(26, 43, 74) };
+    readonly PillLabel avatar = new() { AutoSize = false, Size = new Size(112, 112), TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Segoe UI", 34, FontStyle.Bold), ForeColor = Color.White, BackColor = Color.FromArgb(47, 111, 237) };
+    readonly Panel voiceStage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(24, 28, 37) };
 
     // The stage is a plain Panel rather than a PictureBox: a stage with nothing to show must still
     // exist and must still own the preview's layout, so the preview cannot end up floating over the
     // controls. Hidden entirely for a voice-only call.
-    readonly Panel stage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(18, 28, 48), Visible = false };
-    readonly Panel remoteStage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(18, 28, 48) };
+    readonly Panel stage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(14, 17, 23), Visible = false };
+    readonly Panel remoteStage = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(14, 17, 23) };
     readonly Label remotePlaceholder = new() { Dock = DockStyle.Fill, Text = "No video", TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(140, 160, 200), Font = new Font("Segoe UI", 11) };
     readonly PictureBox remotePicture = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Visible = false };
     // The local preview is draggable and its remembered position is clamped into the stage on every
     // layout. CallVideoPlacement exists precisely because a remembered drag position would otherwise
     // survive a window resize and leave the preview sitting over the controls.
-    readonly Panel preview = new() { Size = new Size(160, 120), BackColor = Color.FromArgb(36, 50, 74), Visible = false, Cursor = Cursors.SizeAll };
+    readonly Panel preview = new() { Size = new Size(160, 120), BackColor = Color.FromArgb(40, 47, 61), Visible = false, Cursor = Cursors.SizeAll };
     readonly Label previewPlaceholder = new() { Dock = DockStyle.Fill, Text = "Your camera", TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(160, 180, 215), Font = new Font("Segoe UI", 8) };
     readonly PictureBox localPicture = new() { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, Visible = false };
     readonly CallVideoPlacement placement = new();
-    // WinForms has no SizableDialog: a resizable dialog IS a Sizable ToolWindow. The fixed small form
+    // The fixed small form
     // is kept for a voice-only call and swapped for the resizable one the moment video is possible.
-    const FormBorderStyle videoCapableStyle = FormBorderStyle.SizableToolWindow;
+    const FormBorderStyle videoCapableStyle = FormBorderStyle.Sizable;
 
-    readonly FlowLayoutPanel buttons = new() { Dock = DockStyle.Bottom, Height = 76, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(18, 14, 10, 10), BackColor = Color.FromArgb(20, 34, 61) };
-    readonly FlowLayoutPanel recipientControls = new() { Dock = DockStyle.Bottom, Height = 68, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(10, 8, 10, 6), BackColor = Color.FromArgb(238, 241, 246), Visible = false };
-    readonly Label recipientLabel = new() { Text = "Control recipient", AutoSize = true, ForeColor = Color.FromArgb(26, 43, 74), Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(0, 9, 10, 0) };
-    readonly Button remoteSpeaker = new() { Text = "Speaker on", AutoSize = true };
-    readonly Button remoteCamera = new() { Text = "Camera on", AutoSize = true };
-    readonly Button remoteFront = new() { Text = "Front", AutoSize = true };
-    readonly Button remoteRear = new() { Text = "Rear", AutoSize = true };
-    readonly Button accept = new() { Text = "Accept", AutoSize = true, BackColor = Color.FromArgb(37, 211, 102), ForeColor = Color.White };
-    readonly Button acceptVideo = new() { Text = "Accept with video", AutoSize = true, Visible = false };
-    readonly Button decline = new() { Text = "Decline", AutoSize = true, BackColor = Color.FromArgb(211, 47, 47), ForeColor = Color.White };
-    readonly Button declineVideo = new() { Text = "Decline video", AutoSize = true, Visible = false };
-    readonly Button hangup = new() { Text = "Hang up", AutoSize = true, BackColor = Color.FromArgb(211, 47, 47), ForeColor = Color.White };
-    readonly Button mute = new() { Text = "Mute", AutoSize = true };
-    readonly Button camera = new() { Text = "Camera off", AutoSize = true, Visible = false };
-    readonly Button requestVideo = new() { Text = "Add video", AutoSize = true, Visible = false };
+    readonly FlowLayoutPanel buttons = new() { Dock = DockStyle.Bottom, Height = 76, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(18, 14, 10, 10), BackColor = Color.FromArgb(24, 28, 37) };
+    readonly FlowLayoutPanel recipientControls = new() { Dock = DockStyle.Bottom, Height = 68, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(10, 8, 10, 6), BackColor = Color.FromArgb(33, 38, 49), Visible = false };
+    readonly Label recipientLabel = new() { Text = "Control recipient", AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI", 9, FontStyle.Bold), Margin = new Padding(0, 9, 10, 0) };
+    readonly RoundButton remoteSpeaker = new() { Text = "Speaker on", AutoSize = true };
+    readonly RoundButton remoteCamera = new() { Text = "Camera on", AutoSize = true };
+    readonly RoundButton remoteFront = new() { Text = "Front", AutoSize = true };
+    readonly RoundButton remoteRear = new() { Text = "Rear", AutoSize = true };
+    readonly RoundButton accept = new() { Text = "Accept", AutoSize = true, Fill = () => Color.FromArgb(24, 140, 74) };
+    readonly RoundButton acceptVideo = new() { Text = "Accept with video", AutoSize = true, Visible = false };
+    readonly RoundButton decline = new() { Text = "Decline", AutoSize = true, Fill = () => Color.FromArgb(205, 44, 44) };
+    readonly RoundButton declineVideo = new() { Text = "Decline video", AutoSize = true, Visible = false };
+    readonly RoundButton hangup = new() { Text = "Hang up", AutoSize = true, Fill = () => Color.FromArgb(205, 44, 44) };
+    readonly RoundButton mute = new() { Text = "Mute", AutoSize = true };
+    readonly RoundButton camera = new() { Text = "Camera off", AutoSize = true, Visible = false };
+    readonly RoundButton requestVideo = new() { Text = "Add video", AutoSize = true, Visible = false };
     bool muted;
-    bool dragging;
+    bool dragging, dragged;
     Point dragOrigin;
     bool videoCapable;
     bool remoteSpeakerOn;
@@ -99,7 +99,7 @@ sealed class CallView : Form
     {
         Text = "Call"; Size = new Size(460, 390); MinimumSize = new Size(420, 360); StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = true;
-        BackColor = Color.FromArgb(26, 43, 74); nameLabel.ForeColor = Color.White; stateLabel.ForeColor = Color.White;
+        BackColor = Color.FromArgb(24, 28, 37); nameLabel.ForeColor = Color.White; stateLabel.ForeColor = Color.White;
         nameLabel.Text = peerName;
         avatar.Text = string.IsNullOrWhiteSpace(peerName) ? "?" : peerName.Trim()[0].ToString().ToUpperInvariant();
         voiceStage.Controls.Add(avatar);
@@ -137,13 +137,18 @@ sealed class CallView : Form
         recipientControls.Controls.Add(recipientLabel);
         recipientControls.Controls.Add(remoteSpeaker); recipientControls.Controls.Add(remoteCamera);
         recipientControls.Controls.Add(remoteFront); recipientControls.Controls.Add(remoteRear);
-        // Flat pill chrome, matching the rest of the restyled app. Accept/decline/hang-up keep
-        // their semantic green/red fill -- only the stock 3D border goes; everything else gets
-        // the ordinary light accent-tinted pill.
-        ChatWindow.MakePill(accept); ChatWindow.MakePill(decline); ChatWindow.MakePill(hangup);
-        foreach (var b in new[] { acceptVideo, declineVideo, mute, camera, requestVideo,
-            remoteSpeaker, remoteCamera, remoteFront, remoteRear })
-            ChatWindow.StyleButton(b);
+        // Accept, decline and hang-up keep their green and red; everything else is a quiet button
+        // on the dark bar.
+        foreach (var b in new[] { acceptVideo, declineVideo, mute, camera, requestVideo, remoteSpeaker, remoteCamera, remoteFront, remoteRear })
+            b.Fill = () => Color.FromArgb(58, 68, 88);
+        foreach (Control c in buttons.Controls) { c.MinimumSize = new Size(0, 40); c.Margin = new Padding(4, 0, 4, 0); }
+        // The visible buttons change with the call's state; keep whatever is shown centred.
+        buttons.Layout += (_, _) =>
+        {
+            int used = buttons.Controls.Cast<Control>().Where(c => c.Visible).Sum(c => c.Width + c.Margin.Horizontal);
+            int left = Math.Max(10, (buttons.Width - used) / 2);
+            if (buttons.Padding.Left != left) buttons.Padding = new Padding(left, 16, 10, 10);
+        };
         ApplyButtonVisibility(isIncoming, active: false, videoLive: false);
 
         // Layout, not the constructor, positions the preview: the clamped position depends on the
@@ -154,6 +159,9 @@ sealed class CallView : Form
         preview.MouseUp += PreviewMouseUp;
         Shown += (_, _) => avatar.Location = new Point((voiceStage.ClientSize.Width - avatar.Width) / 2, Math.Max(16, (voiceStage.ClientSize.Height - avatar.Height) / 2));
     }
+
+    // This window is dark in both themes, and changing its border style makes a new handle.
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
 
     void ShowFrame(PictureBox target, CallVideoFrame frame)
     {
@@ -195,6 +203,7 @@ sealed class CallView : Form
         if (!dragging) return;
         // The mouse position is relative to the preview, so the stage-relative target adds the
         // preview's current offset rather than assuming the preview is at the origin.
+        dragged = true;
         placement.Move(preview.Left + e.X - dragOrigin.X, preview.Top + e.Y - dragOrigin.Y);
         LayoutPreview();
     }
@@ -209,6 +218,8 @@ sealed class CallView : Form
     void LayoutPreview()
     {
         if (preview.Parent == null) return;
+        // Only a position the user chose is remembered; until then the preview follows its corner.
+        if (!dragged) placement.Reset();
         var at = placement.Position(stage.ClientSize.Width, stage.ClientSize.Height, preview.Width, preview.Height, 16);
         preview.Location = new Point((int)at[0], (int)at[1]);
         preview.BringToFront();
@@ -223,7 +234,7 @@ sealed class CallView : Form
         stage.Visible = capable;
         voiceStage.Visible = !capable;
         preview.Visible = capable;
-        // WinForms has no resizable *dialog*; a resizable dialog is a sizeable tool window. The style
+        // The style
         // is live-settable, so the window can become resizable here rather than at construction.
         FormBorderStyle = capable ? videoCapableStyle : FormBorderStyle.FixedDialog;
         MaximizeBox = capable;

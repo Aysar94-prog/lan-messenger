@@ -1,3 +1,7 @@
+2026-12-26: the shared C# engine changed for Windows 3.2 (pacing, cached summaries, OS RSA in the TLS
+handshake). The Linux app compiles with it (0 warnings, 0 errors) but was not run, packaged or given the
+new interface. The installed Linux 3.1.0 is unaffected. See PLAN-RELEASE-3.2.md.
+
 # Linux status — 2026-11-06
 
 Linux 3.1.0 build 1 is implemented, packaged and installed on the user's mini PC.

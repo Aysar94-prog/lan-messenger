@@ -3,12 +3,22 @@ using LanMessenger;
 
 class Check
 {
-    [STAThread] static void Main()
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+    // An optional folder argument also saves pictures of the window for a person to look at.
+    [STAThread] static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
         var type = Assembly.Load("LanMessenger").GetType("LanMessenger.CallView")!;
         using var form = (Form)Activator.CreateInstance(type, "Call UI fixture", false)!;
-        form.Opacity = 0; form.ShowInTaskbar = false;
+        form.ShowInTaskbar = false; form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-4000, -4000);
+        void Shot(string name)
+        {
+            if (args.Length == 0) return;
+            Directory.CreateDirectory(args[0]); form.Refresh();
+            using var b = new Bitmap(form.Width, form.Height);
+            using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(form.Handle, dc, 2); g.ReleaseHdc(dc); }
+            b.Save(Path.Combine(args[0], name + ".png"));
+        }
         object Field(string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
         int passed = 0;
         void Assert(bool ok, string label) { if (!ok) throw new Exception(label); passed++; Console.WriteLine("PASS: " + label); }
@@ -30,6 +40,7 @@ class Check
             {
                 Render(null);
                 Assert(((Button)Field("requestVideo")).Visible, "connected voice call offers Add video");
+                Shot("call-voice");
                 bool? requestedCamera = null;
                 type.GetEvent("CameraClicked")!.AddEventHandler(form, new Action<bool>(on => requestedCamera = on));
                 var cameraButton = (Button)Field("camera");
@@ -42,6 +53,7 @@ class Check
                 coordinator.AwaitIdle(5000); Render(coordinator.Published);
                 Assert(((Button)Field("acceptVideo")).Visible && ((Button)Field("declineVideo")).Visible,
                     "remote upgrade displays Accept video and Decline video");
+                Shot("call-video-request");
                 Assert(!((Button)Field("requestVideo")).Visible, "pending upgrade hides a duplicate Add video action");
                 Render(coordinator.Published, CallProtocol.State.Ending);
                 Assert(!((Button)Field("acceptVideo")).Visible && !((Button)Field("hangup")).Visible, "ended call hides live actions");
@@ -54,6 +66,7 @@ class Check
                 await Task.Delay(100);
                 var picture = (PictureBox)Field("remotePicture");
                 Assert(picture.Image?.Width == 64 && picture.Image.Height == 48, "frame burst renders through UI thread");
+                Shot("call-frame");
                 var image = picture.Image;
                 sink.OnFrame(new CallVideoFrame(new byte[1], 64, 48, 256)); await Task.Delay(50);
                 Assert(ReferenceEquals(image, picture.Image), "malformed frame rejected without replacing valid bitmap");

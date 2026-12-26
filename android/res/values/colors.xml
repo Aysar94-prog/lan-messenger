@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="icon_background">#06172C</color>
+  <color name="window_light">#F0F2F6</color>
+  <color name="window_dark">#12161D</color>
+  <color name="header_light">#1A2B4A</color>
+  <color name="header_dark">#18233A</color>
 </resources>

@@ -147,11 +147,17 @@ try:
     proxy.finish();assert not has(b,'tampered message','Received')
     print('PASS: modified TLS ciphertext rejected',flush=True)
     before=len([r for r in b.state() if r[0]=='M'])
+    genuine=b.command('CODE\t'+aid)[0][1]
     attacker=Peer('java','Unknown-device','127.0.0.4')
-    result=attacker.command('RAW\t'+b.ip+'\t44972\t'+aid+'\t'+bid+'\t'+str(uuid.uuid4())+'\t'+b64('forged message'))
-    assert base64.b64decode(result[0][1]).decode()=='LM4\tPAIR'
-    assert len([r for r in b.state() if r[0]=='M'])==before
-    changed=b.command('CODE\t'+aid)[0][1]
+    # The real device keeps announcing itself, so B may put its genuine key back before the code is
+    # read. Forge again until the changed key is the one on show; only that one must be refused.
+    for _ in range(10):
+        result=attacker.command('RAW\t'+b.ip+'\t44972\t'+aid+'\t'+bid+'\t'+str(uuid.uuid4())+'\t'+b64('forged message'))
+        assert base64.b64decode(result[0][1]).decode()=='LM4\tPAIR'
+        assert len([r for r in b.state() if r[0]=='M'])==before
+        changed=b.command('CODE\t'+aid)[0][1]
+        if changed!=genuine:break
+    assert changed!=genuine,'A changed key must change the safety code'
     try:b.command('VERIFY\t'+aid+'\t'+changed)
     except AssertionError:pass
     else:raise AssertionError('Changed key was trusted without revoking old verification')

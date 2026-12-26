@@ -38,16 +38,57 @@ public sealed class SecureChannel : Stream
     }
     TlsCredentialedSigner Signer(TlsContext context,BcTlsCrypto crypto)
     {
-        using var rsa=identity.Certificate.GetRSAPrivateKey()!;
-        var key=PrivateKeyFactory.CreateKey(rsa.ExportPkcs8PrivateKey());
         var chain=new BcCertificate(new[]{crypto.CreateCertificate(identity.Certificate.RawData)});
-        return new BcDefaultTlsCredentialedSigner(new TlsCryptoParameters(context),crypto,key,chain,new SignatureAndHashAlgorithm(Org.BouncyCastle.Tls.HashAlgorithm.sha256,SignatureAlgorithm.rsa));
+        return new DefaultTlsCredentialedSigner(new TlsCryptoParameters(context),new PlatformSigner(identity),chain,new SignatureAndHashAlgorithm(Org.BouncyCastle.Tls.HashAlgorithm.sha256,SignatureAlgorithm.rsa));
+    }
+    // The same RSA PKCS#1 v1.5 / SHA-256 signature, made by the operating system. Exporting the
+    // private key, validating it again and signing in managed code cost more than the rest of the
+    // handshake together, and every message and probe opens a connection. The key also stays put.
+    sealed class PlatformSigner(SecureIdentity identity) : TlsSigner
+    {
+        public byte[] GenerateRawSignature(SignatureAndHashAlgorithm algorithm,byte[] hash)
+        {
+            if(algorithm==null||algorithm.Hash!=Org.BouncyCastle.Tls.HashAlgorithm.sha256||algorithm.Signature!=SignatureAlgorithm.rsa)throw new TlsFatalAlert(AlertDescription.internal_error);
+            using var rsa=identity.Certificate.GetRSAPrivateKey()!;return rsa.SignHash(hash,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+        }
+        public TlsStreamSigner? GetStreamSigner(SignatureAndHashAlgorithm algorithm)=>null;
+    }
+    // Checks the other side's handshake signature with the operating system's RSA. The library's own
+    // key import repeats a primality search on every connection, about 0.2 s of processor time.
+    // RSA with SHA-256 or stronger, PKCS#1 v1.5 or PSS, is checked here; SHA-1 is no longer accepted.
+    sealed class PlatformCrypto : BcTlsCrypto
+    {
+        public override TlsCertificate CreateCertificate(short type,byte[] encoding)=>type==CertificateType.X509?new PeerCertificate(this,encoding):base.CreateCertificate(type,encoding);
+        public override TlsCertificate CreateCertificate(byte[] encoding)=>new PeerCertificate(this,encoding);
+    }
+    sealed class PeerCertificate(BcTlsCrypto crypto,byte[] encoding) : BcTlsCertificate(crypto,encoding)
+    {
+        public override TlsVerifier CreateVerifier(short signatureAlgorithm)
+        {
+            if(signatureAlgorithm is not (SignatureAlgorithm.rsa or SignatureAlgorithm.rsa_pss_rsae_sha256 or SignatureAlgorithm.rsa_pss_rsae_sha384 or SignatureAlgorithm.rsa_pss_rsae_sha512))return base.CreateVerifier(signatureAlgorithm);
+            ValidateKeyUsage(KeyUsage.DigitalSignature);return new PlatformVerifier(GetEncoded(),signatureAlgorithm);
+        }
+    }
+    internal sealed class PlatformVerifier(byte[] certificate,short expected) : TlsVerifier
+    {
+        public TlsStreamVerifier? GetStreamVerifier(DigitallySigned signed)=>null;
+        public bool VerifyRawSignature(DigitallySigned signed,byte[] hash)
+        {
+            var algorithm=signed.Algorithm;if(algorithm==null||algorithm.Signature!=expected)throw new TlsFatalAlert(AlertDescription.illegal_parameter);
+            var (name,padding)=expected switch{
+                SignatureAlgorithm.rsa_pss_rsae_sha256=>(HashAlgorithmName.SHA256,RSASignaturePadding.Pss),
+                SignatureAlgorithm.rsa_pss_rsae_sha384=>(HashAlgorithmName.SHA384,RSASignaturePadding.Pss),
+                SignatureAlgorithm.rsa_pss_rsae_sha512=>(HashAlgorithmName.SHA512,RSASignaturePadding.Pss),
+                _=>(algorithm.Hash switch{Org.BouncyCastle.Tls.HashAlgorithm.sha256=>HashAlgorithmName.SHA256,Org.BouncyCastle.Tls.HashAlgorithm.sha384=>HashAlgorithmName.SHA384,Org.BouncyCastle.Tls.HashAlgorithm.sha512=>HashAlgorithmName.SHA512,_=>throw new TlsFatalAlert(AlertDescription.illegal_parameter)},RSASignaturePadding.Pkcs1)};
+            try{using var cert=X509CertificateLoader.LoadCertificate(certificate);using var key=cert.GetRSAPublicKey();return key!=null&&key.VerifyHash(hash,signed.Signature,name,padding);}
+            catch(CryptographicException){return false;}
+        }
     }
     static int[] Suites=>new[]{CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256};
     sealed class Server : DefaultTlsServer
     {
         readonly SecureChannel owner;
-        public Server(SecureChannel owner):base(new BcTlsCrypto()){this.owner=owner;}
+        public Server(SecureChannel owner):base(new PlatformCrypto()){this.owner=owner;}
         protected override ProtocolVersion[] GetSupportedVersions()=>new[]{ProtocolVersion.TLSv12};
         protected override int[] GetSupportedCipherSuites()=>Suites;
         protected override TlsCredentialedSigner GetRsaSignerCredentials()=>owner.Signer(m_context,(BcTlsCrypto)Crypto);
@@ -57,7 +98,7 @@ public sealed class SecureChannel : Stream
     sealed class Client : DefaultTlsClient
     {
         readonly SecureChannel owner;
-        public Client(SecureChannel owner):base(new BcTlsCrypto()){this.owner=owner;}
+        public Client(SecureChannel owner):base(new PlatformCrypto()){this.owner=owner;}
         protected override ProtocolVersion[] GetSupportedVersions()=>new[]{ProtocolVersion.TLSv12};
         protected override int[] GetSupportedCipherSuites()=>Suites;
         public override TlsAuthentication GetAuthentication()=>new Authentication(owner,m_context,(BcTlsCrypto)Crypto);

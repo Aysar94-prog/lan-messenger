@@ -60,8 +60,24 @@ final class AttachmentFlow {
     new Thread(()->{activity.ui.postDelayed(()->activity.render(),100);try{e.downloadTo(message,reference);}catch(Exception failure){activity.ui.post(()->activity.problem(failure));}finally{activity.ui.post(()->{activity.lastSignature="";activity.render();});}},"lan-direct-download").start();
   }
   static byte[] readLimited(InputStream in)throws IOException{try(ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1){if(out.size()+n>PeerEngine.MAX_FILE_SIZE)throw new IOException("Files must be "+(PeerEngine.MAX_FILE_SIZE/1024/1024)+" MB or smaller.");out.write(buffer,0,n);}return out.toByteArray();}}
+  /** A picked or shared document: read its name and size, apply the size limit, and put it in the
+   *  composer. Blocking provider calls; run off the UI thread. */
+  static void preparePicked(MainActivity activity,String target,Uri uri,boolean fastMode)throws Exception {
+    String name="attachment";long size=-1;
+    try(android.database.Cursor cursor=activity.getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME,android.provider.OpenableColumns.SIZE},null,null,null)){
+      if(cursor!=null&&cursor.moveToFirst()){name=cursor.getString(0);int sizeIndex=cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);if(sizeIndex>=0&&!cursor.isNull(sizeIndex))size=cursor.getLong(sizeIndex);}
+    }
+    if(name==null)name="attachment";
+    long limit=fastMode?PeerEngine.MAX_FAST_FILE_SIZE:PeerEngine.MAX_FILE_SIZE;
+    if(size>limit)throw new IOException(fastMode?"Fast transfer limit is 1 TiB.":"Files must be 1 GiB or smaller.");
+    if(fastMode){activity.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);if(size<0){size=0;try(InputStream in=activity.getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){size+=n;if(size>limit)throw new IOException("File too large");}}}prepareAttachment(activity,target,name,uri,size,null,true);}
+    else if(size>=0)prepareAttachment(activity,target,name,uri,size,null);
+    else{File tmp=File.createTempFile("attachment-",".tmp",activity.getCacheDir());long count=0;try(InputStream in=activity.getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){count+=n;if(count>limit)throw new IOException("File too large");out.write(buffer,0,n);}}catch(Exception error){tmp.delete();throw error;}prepareAttachment(activity,target,name,Uri.fromFile(tmp),count,tmp);}
+  }
   static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup){prepareAttachment(activity,target,name,uri,size,cameraFileForCleanup,false);}
-  static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup,boolean fast){activity.ui.post(()->{if(!target.equals(activity.selected)){if(cameraFileForCleanup!=null)cameraFileForCleanup.delete();return;}clearPendingAttachment(activity);activity.pendingFast=fast;activity.pendingAttachmentUri=uri;activity.pendingAttachmentSize=size;activity.pendingCameraFile=cameraFileForCleanup;activity.pendingAttachmentName=PeerEngine.safeFileName(name);activity.pendingAttachmentTarget=target;renderPendingAttachment(activity);if(activity.composer!=null)activity.composer.requestFocus();Toast.makeText(activity,"Ready to send",Toast.LENGTH_SHORT).show();});}
+  static void prepareAttachment(MainActivity activity,String target,String name,Uri uri,long size,File cameraFileForCleanup,boolean fast){activity.ui.post(()->{if(!target.equals(activity.selected)){if(cameraFileForCleanup!=null)cameraFileForCleanup.delete();return;}clearPendingAttachment(activity);activity.pendingFast=fast;activity.pendingAttachmentUri=uri;activity.pendingAttachmentSize=size;activity.pendingCameraFile=cameraFileForCleanup;activity.pendingAttachmentName=ordinaryName(name);activity.pendingAttachmentTarget=target;renderPendingAttachment(activity);if(activity.composer!=null)activity.composer.requestFocus();Toast.makeText(activity,"Ready to send",Toast.LENGTH_SHORT).show();});}
+  // A file that happens to carry the call-history name would show as a call instead of a file.
+  static String ordinaryName(String name){String safe=PeerEngine.safeFileName(name);return CallLogMarker.tryParse(safe)==null?safe:safe+".txt";}
   // Fallback path only, for the rare picker that doesn't report a usable size (see above) —
   // small enough already (bounded by MAX_FILE_SIZE) that keeping it as bytes is fine; written to
   // a private cache file so the rest of the send pipeline can treat it like any other Uri source.
@@ -74,7 +90,7 @@ final class AttachmentFlow {
     activity.refreshSendIcon();
     if(activity.attachmentDraft==null)return;activity.releaseImages(activity.attachmentDraft);activity.attachmentDraft.removeAllViews();
     if(activity.pendingAttachmentUri==null)return;
-    activity.attachmentDraft.setPadding(activity.dp(10),activity.dp(6),activity.dp(10),activity.dp(6));activity.attachmentDraft.setBackground(activity.bg(Color.rgb(235,240,250)));
+    activity.attachmentDraft.setPadding(activity.dp(10),activity.dp(6),activity.dp(10),activity.dp(6));activity.attachmentDraft.setBackground(activity.bg(activity.theme.draft));
     activity.attachmentDraft.addView(activity.label(activity.pendingAttachmentName+"  ·  "+MainActivity.formatSize(activity.pendingAttachmentSize)+(activity.pendingFast?"\nFast transfer · unencrypted · keep original until downloaded":"\nReady to send"),14));
     Button remove=activity.button("Remove");remove.setOnClickListener(v->clearPendingAttachment(activity));activity.attachmentDraft.addView(remove);
     // Decoding even a small thumbnail is still blocking I/O — off the UI thread, then posted back
@@ -97,7 +113,7 @@ final class AttachmentFlow {
         activity.ui.post(()->{
           if(uri!=activity.pendingAttachmentUri||activity.attachmentDraft==null){finalFrame.recycle();return;}
           android.widget.FrameLayout holder=new android.widget.FrameLayout(activity);
-          ImageView image=new ImageView(activity);image.setImageBitmap(finalFrame);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setAdjustViewBounds(false);image.setBackground(activity.bg(Color.rgb(220,226,237)));image.setClipToOutline(true);image.setContentDescription("Preview "+forName);
+          ImageView image=new ImageView(activity);image.setImageBitmap(finalFrame);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setAdjustViewBounds(false);image.setBackground(activity.bg(activity.theme.media));image.setClipToOutline(true);image.setContentDescription("Preview "+forName);
           holder.addView(image,new LinearLayout.LayoutParams(-1,activity.dp(170)));
           View playDisc=activity.circle("▶",Color.argb(170,0,0,0),48,18);
           android.widget.FrameLayout.LayoutParams discParams=new android.widget.FrameLayout.LayoutParams(activity.dp(48),activity.dp(48),android.view.Gravity.CENTER);
@@ -115,7 +131,7 @@ final class AttachmentFlow {
         final byte[] previewBytes=bytes;
         activity.ui.post(()->{
           if(uri!=activity.pendingAttachmentUri||activity.attachmentDraft==null){bitmap.recycle();return;}
-          ImageView image=new ImageView(activity);image.setImageBitmap(bitmap);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setLayoutParams(new LinearLayout.LayoutParams(-1,activity.dp(170)));image.setBackground(activity.bg(Color.rgb(220,226,237)));image.setClipToOutline(true);image.setContentDescription("Preview "+forName);image.setOnClickListener(v->previewBytes(activity,previewBytes,forName));activity.attachmentDraft.addView(image,0);
+          ImageView image=new ImageView(activity);image.setImageBitmap(bitmap);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setLayoutParams(new LinearLayout.LayoutParams(-1,activity.dp(170)));image.setBackground(activity.bg(activity.theme.media));image.setClipToOutline(true);image.setContentDescription("Preview "+forName);image.setOnClickListener(v->previewBytes(activity,previewBytes,forName));activity.attachmentDraft.addView(image,0);
         });
       },"lan-draft-thumbnail").start();
     }

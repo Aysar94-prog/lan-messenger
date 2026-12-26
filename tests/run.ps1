@@ -99,6 +99,14 @@ try {
   Check-Result
   dotnet "$TestRoot\ui\WindowsUi.dll" "$TestRoot\ui-results"
   Check-Result
+  dotnet "$TestRoot\ui\WindowsUi.dll" "$TestRoot\ui-results" --gallery
+  Check-Result
+  dotnet build tests/MeasureWindows/MeasureWindows.csproj -c Release --configfile NuGet.Config -o "$TestRoot\measure"
+  Check-Result
+  dotnet "$TestRoot\measure\MeasureWindows.dll" "$TestRoot\measure-results" --handshake-security
+  Check-Result
+  dotnet "$TestRoot\measure\MeasureWindows.dll" "$TestRoot\measure-results" --message-tools
+  Check-Result
   dotnet run --project tests/WindowsCallUi/WindowsCallUi.csproj -c Release
   Check-Result
 } finally { Pop-Location }

@@ -1,3 +1,25 @@
+2026-12-26 +02:00 Claude — RELEASE 3.2 WINDOWS AND ANDROID BUILT AND TESTED LOCALLY.
+Implemented (PLAN-RELEASE-3.2.md): new Windows window and themes; Android themes; on both, reply,
+forward, search, delete for me, pin, mute, previews; Windows drop/paste; Android incoming share.
+Shared C# engine: idle pacing, no store copy without a change, cached summaries, operating-system RSA
+in the TLS handshake, network loops off the UI thread. LM4, LMSTORE4, verification rules and key unchanged.
+Verified: 20 two-engine suites (tests/run_parallel.py) including the new 3.1 against 3.2 suite; 16
+single-engine checks; handshake security 11; message tools 62 (C#) and 82 (Java); storage and summary
+checks; Windows UI full test and gallery 58, the gallery also on the shipped files; call window 11;
+folder sending 44; Android UI tools 56 and lifecycle on the API 36 emulator; upgrade 3.1 to 3.2 there.
+Skipped: one Windows UI step, "Retry online after the port is released", because the user's own app
+held port 43872.
+Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
+Not installed anywhere and not pushed; the user's running 3.1 and its data were not touched.
+Outputs: ../outputs/LanMessenger-3.2-Windows.zip, LanMessenger-3.2.apk, LanMessenger-3.2-Source.zip,
+RELEASE-NOTES-3.2.md, SHA256SUMS-3.2.txt. Evidence: ../outputs/.build/improve-20261226.
+Next: the user tries 3.2 on their devices; push and a Linux 3.2 only when requested.
+Commands (from source): dotnet build tests/CsharpHarness/CsharpHarness.csproj -c Release --configfile
+NuGet.Config -o <root>/csharp; javac as in tests/run.ps1; python tests/run_parallel.py <java> <classes>
+<root>/csharp/CsharpHarness.dll <root>; WindowsUi.dll <results> --gallery; publish: dotnet publish
+windows/LanMessenger.csproj -c Release -r win-x64 --self-contained true --configfile
+windows/NuGet.Release.Config -p:RuntimeFrameworkVersion=9.0.9 -o ../outputs/LanMessenger-3.2-Windows,
+then add LanMessenger.WebRtc.Native.dll and its two notices from the 3.1 folder. Android: android/build.ps1.
 2026-10-21 18:04 +03:00 Codex — RELEASE3.1 BOTH COMPLETE, local packages ready.
 Windows3.1 self-contained x64 ZIP64,900,706 bytes; Android3.1/code108 universal APK23,192,648 bytes, original signer confirmed. Source snapshot186,333,057 bytes. Outputs: ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, RELEASE-NOTES-3.1.md and SHA256SUMS-3.1.txt.
 Builds and release gates PASS: Windows exact final assembly UI exit0, summary/storage and published folder2/2; folder suite44/44; Android source/API/80000 scheduling; metadata/signatures/all4ABIs; bundled runtime/native inventory; every ZIP entry hash/CRC and source private/build exclusions. Package verification windows288/source454 entries, status passed. One existing Windows CS1998 warning.

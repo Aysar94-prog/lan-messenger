@@ -218,16 +218,20 @@ public final class PeerEngine implements Closeable {
     @Override public boolean equals(Object other){if(!(other instanceof MessageKey))return false;MessageKey key=(MessageKey)other;return from.equals(key.from)&&id.equals(key.id);}
   }
   private static final class PageItem {final Message first;int total,delivered,seen;PageItem(Message m){first=m;}}
-  private static final class CachedPage {int limit,total;long stamp;List<Message> items;}
+  private static final class CachedPage {int limit,skip,total;long stamp;List<Message> items;}
   private final HashMap<String,CachedPage> messagePages=new HashMap<>();
   private long messagePageStamp;
-  private void invalidateMessagePages(){messagePages.clear();}
+  private Map<String,ConversationSummary> summaries;
+  private void invalidateMessagePages(){messagePages.clear();summaries=null;}
   private static List<Message> copyPage(List<Message> items){ArrayList<Message> copy=new ArrayList<>(items.size());for(Message m:items)copy.add(m.copy());return copy;}
   /** Bounded session cache: three pages of at most 600 messages. Every save attempt
    * invalidates under this monitor, including writes that subsequently roll back. */
-  public synchronized MessagePage recentMessages(String conversation,int limit){
-    if(limit<0)throw new IllegalArgumentException("Negative page size");
-    CachedPage cached=messagePages.get(conversation);if(cached!=null&&cached.limit==limit){cached.stamp=++messagePageStamp;return new MessagePage(cached.total,copyPage(cached.items));}
+  public MessagePage recentMessages(String conversation,int limit){return recentMessages(conversation,limit,0);}
+  /** The last `limit` messages without the newest `skip` of them, so a view opened at an old search
+   * result copies and draws only the messages around it. */
+  public synchronized MessagePage recentMessages(String conversation,int limit,int skip){
+    if(limit<0||skip<0)throw new IllegalArgumentException("Negative page size");
+    CachedPage cached=messagePages.get(conversation);if(cached!=null&&cached.limit==limit&&cached.skip==skip){cached.stamp=++messagePageStamp;return new MessagePage(cached.total,copyPage(cached.items));}
     HashSet<MessageKey> seen=new HashSet<>();LinkedHashMap<MessageKey,PageItem> selected=new LinkedHashMap<>();
     for(Message m:messages){
       if(!(!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation)))continue;
@@ -235,20 +239,25 @@ public final class PeerEngine implements Closeable {
       if(seen.add(key)&&limit>0){if(selected.size()==limit){Iterator<MessageKey> oldest=selected.keySet().iterator();oldest.next();oldest.remove();}selected.put(key,new PageItem(m));}
       PageItem item=selected.get(key);if(item!=null){item.total++;if(m.status.equals("Seen"))item.seen++;if(m.status.equals("Seen")||m.status.equals("Delivered"))item.delivered++;}
     }
-    ArrayList<Message> items=new ArrayList<>();for(PageItem item:selected.values()){Message m=item.first.copy();if(m.from.equals(id)&&!m.groupId.isEmpty())m.status=item.seen==item.total?"Seen":item.delivered==item.total?"Delivered":"Queued ("+item.delivered+"/"+item.total+" delivered)";items.add(m);}
-    if(limit<=600){if(messagePages.size()>=3&&!messagePages.containsKey(conversation)){String oldest=null;long stamp=Long.MAX_VALUE;for(Map.Entry<String,CachedPage> entry:messagePages.entrySet())if(entry.getValue().stamp<stamp){oldest=entry.getKey();stamp=entry.getValue().stamp;}messagePages.remove(oldest);}CachedPage value=new CachedPage();value.limit=limit;value.total=seen.size();value.items=items;value.stamp=++messagePageStamp;messagePages.put(conversation,value);}
+    ArrayList<Message> items=new ArrayList<>();int wanted=selected.size()-skip;for(PageItem item:selected.values()){if(items.size()>=wanted)break;Message m=item.first.copy();if(m.from.equals(id)&&!m.groupId.isEmpty())m.status=item.seen==item.total?"Seen":item.delivered==item.total?"Delivered":"Queued ("+item.delivered+"/"+item.total+" delivered)";items.add(m);}
+    if(limit-skip<=600){if(messagePages.size()>=3&&!messagePages.containsKey(conversation)){String oldest=null;long stamp=Long.MAX_VALUE;for(Map.Entry<String,CachedPage> entry:messagePages.entrySet())if(entry.getValue().stamp<stamp){oldest=entry.getKey();stamp=entry.getValue().stamp;}messagePages.remove(oldest);}CachedPage value=new CachedPage();value.limit=limit;value.skip=skip;value.total=seen.size();value.items=items;value.stamp=++messagePageStamp;messagePages.put(conversation,value);}
     return new MessagePage(seen.size(),copyPage(items));
   }
   public static final class ConversationSummary {
     public final long lastActivity;public final int unread;
-    ConversationSummary(long last,int count){lastActivity=last;unread=count;}
+    /** The bottom bubble: a private copy of the last message inserted, or null. */
+    public final Message last;
+    ConversationSummary(long last,int count){this(last,count,null);}
+    ConversationSummary(long activity,int count,Message newest){lastActivity=activity;unread=count;last=newest;}
   }
   private static final class SummaryBuilder {
-    long last;int unread;boolean any;
+    long last;int unread;boolean any;Message newest;
     final HashMap<String,HashSet<String>> seenBySender=new HashMap<>();
   }
-  /** Derived under the engine monitor; no cache survives mutations or failed saves. */
+  /** Derived under the engine monitor; no cache survives mutations or failed saves. Unchanged
+   * state returns the same read-only map, so a presence refresh does not rescan the history. */
   public synchronized Map<String,ConversationSummary> conversationSummaries(){
+    if(summaries!=null)return summaries;
     HashMap<String,SummaryBuilder> totals=new HashMap<>();
     for(Message m:messages){
       String conversation=!m.groupId.isEmpty()?m.groupId:m.from.equals(id)?m.to:m.from;
@@ -256,11 +265,39 @@ public final class PeerEngine implements Closeable {
       // Match messages()'s first-copy activity and unread()'s per-recipient counting.
       HashSet<String> seen=total.seenBySender.get(m.from);if(seen==null){seen=new HashSet<>();total.seenBySender.put(m.from,seen);}
       boolean first=seen.add(m.id);
-      if(first){total.last=total.any?Math.max(total.last,m.time):m.time;total.any=true;}
+      if(first){total.last=total.any?Math.max(total.last,m.time):m.time;total.any=true;total.newest=m;}
       if(m.to.equals(id)&&m.status.equals("Received"))total.unread++;
     }
-    HashMap<String,ConversationSummary> result=new HashMap<>();for(Map.Entry<String,SummaryBuilder> entry:totals.entrySet())result.put(entry.getKey(),new ConversationSummary(entry.getValue().last,entry.getValue().unread));
-    return result;
+    HashMap<String,ConversationSummary> result=new HashMap<>();for(Map.Entry<String,SummaryBuilder> entry:totals.entrySet())result.put(entry.getKey(),new ConversationSummary(entry.getValue().last,entry.getValue().unread,entry.getValue().newest.copy()));
+    return summaries=Collections.unmodifiableMap(result);
+  }
+  /** One result, with how many messages from the end it sits so the view can load far enough back. */
+  public static final class SearchHit {
+    public final Message message;public final int fromEnd;
+    SearchHit(Message m,int distance){message=m;fromEnd=distance;}
+  }
+  // Case-insensitive matching that also ignores Arabic vowel marks, tatweel and the letter variants
+  // people type interchangeably. Must stay identical to windows/MessageTools.cs MessageText.Fold.
+  static String foldSearch(String text){
+    StringBuilder result=new StringBuilder(text.length());
+    for(int i=0;i<text.length();i++){char c=text.charAt(i);
+      if(c>=0x064B&&c<=0x065F||c==0x0670||c==0x0640)continue;
+      if(c==0x0622||c==0x0623||c==0x0625||c==0x0671)c=0x0627;else if(c==0x0649)c=0x064A;else if(c==0x0629)c=0x0647;else c=Character.toLowerCase(c);
+      result.append(c);
+    }
+    return result.toString();
+  }
+  /** Newest first. Group recipient copies count once; call-history rows never match. */
+  public List<SearchHit> search(String conversation,String query,int limit){
+    ArrayList<SearchHit> hits=new ArrayList<>();String wanted=foldSearch(query.trim());if(wanted.isEmpty()||limit<=0)return hits;
+    ArrayList<Message> distinct=new ArrayList<>();HashSet<MessageKey> seen=new HashSet<>();
+    synchronized(this){for(Message m:messages)if((!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation))&&seen.add(new MessageKey(m)))distinct.add(m);}
+    for(int i=distinct.size()-1;i>=0&&hits.size()<limit;i--){Message m=distinct.get(i);
+      if(CallLogMarker.tryParse(m.fileName)!=null)continue;
+      String fileName=VoiceMarker.tryParse(m.fileName)!=null?"Voice message":m.fileName;
+      if(foldSearch(m.text).contains(wanted)||foldSearch(fileName).contains(wanted))hits.add(new SearchHit(m.copy(),distinct.size()-i));
+    }
+    return hits;
   }
   public synchronized void rename(String value)throws IOException {String old=name;name=cleanName(value);try{save();}catch(IOException e){name=old;throw e;}notifyChanged();}
   // File.renameTo() silently fails (returns false) if the destination already exists — true on
@@ -988,6 +1025,18 @@ public final class PeerEngine implements Closeable {
     for(Message m:messages)if(!m.groupId.isEmpty()?m.groupId.equals(conversation):m.from.equals(conversation)||m.to.equals(conversation)){removed.add(m);hidden.add(m.from+"/"+m.id);}
     messages.removeAll(removed);try{save();}catch(IOException e){messages.clear();messages.addAll(old);hidden.clear();hidden.addAll(oldHidden);throw e;}save();
     for(Message m:removed)if(!m.fileName.isEmpty())TransferManager.deleteTransfer(this,m);notifyChanged();
+  }
+  /** Removes one message from this device only. A queued send to anyone who has not received it yet
+   * is cancelled; other devices keep their copies. The id stays hidden so a retransmission or a
+   * group sync cannot bring it back. */
+  public synchronized void deleteMessage(String from,String messageId)throws IOException {
+    ArrayList<Message> removed=new ArrayList<>();for(Message m:messages)if(m.from.equals(from)&&m.id.equals(messageId))removed.add(m);
+    if(removed.isEmpty())return;
+    ArrayList<Message> old=new ArrayList<>(messages);String key=from+"/"+messageId;boolean added=hidden.add(key);
+    messages.removeAll(removed);
+    try{save();}catch(IOException e){messages.clear();messages.addAll(old);if(added)hidden.remove(key);throw e;}
+    try{save();} // Replace the backup too; deleted content must not return on recovery.
+    finally{if(!removed.get(0).fileName.isEmpty())TransferManager.deleteTransfer(this,removed.get(0));notifyChanged();}
   }
   // Like clearConversation, but also forgets the contact or leaves the group so it drops off the
   // list entirely. A forgotten peer that reappears on the LAN shows up as a brand-new, unverified

@@ -128,35 +128,35 @@ sealed partial class ChatWindow
         lastVoicePanel=signature;
         foreach(Control control in attachmentDraft.Controls.Cast<Control>().ToArray())control.Dispose();attachmentDraft.Controls.Clear();
         if(recordingHere){
-            attachmentDraft.Visible=true;pendingAttachmentRow.Height=60;
+            attachmentDraft.Visible=true;pendingAttachmentRow.Height=S(48);
             var row=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoSize=true};
-            var clockLabel=MessageLabel("Recording…  "+FormatElapsed(DateTime.UtcNow-recordingStartedAtUtc),11,Ink,220,true);
+            var clockLabel=MessageLabel("Recording…  "+FormatElapsed(DateTime.UtcNow-recordingStartedAtUtc),11,Theme.Danger,S(320),true);
             clockLabel.AccessibleName="Recording in progress";clockLabel.AccessibleRole=AccessibleRole.StatusBar;
             row.Controls.Add(clockLabel);
             attachmentDraft.Controls.Add(row);
         }else if(draft!=null){
-            attachmentDraft.Visible=true;pendingAttachmentRow.Height=90;
+            attachmentDraft.Visible=true;pendingAttachmentRow.Height=S(112);
             var row=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoSize=true};
             var playKey="draft:"+draft.Id;
-            var durationLabel=MessageLabel(VoicePlaybackText(playKey,draft.DurationMs,engine.VoiceDraftSendable(draft.Id)?"":"  ·  This conversation can no longer receive messages"),10,Ink,240,true);
+            var durationLabel=MessageLabel(VoicePlaybackText(playKey,draft.DurationMs,engine.VoiceDraftSendable(draft.Id)?"":"  ·  This conversation can no longer receive messages"),10,Theme.Ink,S(520),true);
             durationLabel.AccessibleRole=AccessibleRole.StatusBar;durationLabel.AccessibleName=durationLabel.Text;
             row.Controls.Add(durationLabel);
             var controlsRow=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoSize=true};
             // After a clip finishes, activePlayer.Playing reads false (cleared the moment the
             // last buffer completes), so this always re-settles on the Play icon, never stays
             // stuck on Pause — both here and in Refresh() below.
-            var playBtn=new Button{Text=activePlayerKey==playKey&&activePlayer!.Playing?PauseIcon:PlayIcon,AutoSize=true,AccessibleName="Play or pause this recording"};
+            var playBtn=new RoundButton{Round=true,Primary=true,GlyphSize=11,Size=new Size(S(34),S(34)),AccessibleName="Play or pause this recording"};
             var seekBar=BuildSeekBar(playKey);
             void Refresh(){
                 if(durationLabel.IsDisposed||playBtn.IsDisposed)return;
                 durationLabel.Text=VoicePlaybackText(playKey,draft.DurationMs,engine.VoiceDraftSendable(draft.Id)?"":"  ·  This conversation can no longer receive messages");durationLabel.AccessibleName=durationLabel.Text;
-                playBtn.Text=activePlayerKey==playKey&&activePlayer!=null&&activePlayer.Playing?PauseIcon:PlayIcon;
+                ShowPlaying(playBtn,playKey);
                 UpdateSeekBar(playKey,seekBar,draft.DurationMs);
             }
             playBtn.Click+=(_,_)=>TogglePlayback(playKey,()=>LoadVoiceContent(engine.ReadVoiceDraftWav(draft.Id)),Refresh);controlsRow.Controls.Add(playBtn);
-            var deleteBtn=new Button{Text="Delete",AutoSize=true,AccessibleName="Delete this recording"};deleteBtn.Click+=(_,_)=>DeleteVoiceDraftClicked(draft.Id);controlsRow.Controls.Add(deleteBtn);
-            if(engine.VoiceDraftSendable(draft.Id)){var sendBtn=new Button{Text="Send",AutoSize=true,AccessibleName="Send this voice message"};sendBtn.Click+=(_,_)=>SendVoiceDraftClicked(draft.Id);controlsRow.Controls.Add(sendBtn);}
-            StyleButtons(controlsRow);
+            var deleteBtn=new RoundButton{Text="Delete",AutoSize=true,AccessibleName="Delete this recording"};deleteBtn.Click+=(_,_)=>DeleteVoiceDraftClicked(draft.Id);controlsRow.Controls.Add(deleteBtn);
+            if(engine.VoiceDraftSendable(draft.Id)){var sendBtn=new RoundButton{Text="Send",AutoSize=true,Primary=true,AccessibleName="Send this voice message"};sendBtn.Click+=(_,_)=>SendVoiceDraftClicked(draft.Id);controlsRow.Controls.Add(sendBtn);}
+
             row.Controls.Add(controlsRow);
             row.Controls.Add(seekBar);
             Refresh();

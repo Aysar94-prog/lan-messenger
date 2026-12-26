@@ -1,6 +1,5 @@
 package net.lanmsg.chat;
 
-import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
@@ -118,7 +117,7 @@ final class VoiceCard {
         break;
       }
       case UNAVAILABLE: {
-        TextView label = activity.label("Voice message · No longer available", 15); label.setTextColor(Color.rgb(112, 128, 144)); row.addView(label);
+        TextView label = activity.label("Voice message · No longer available", 15); label.setTextColor(activity.theme.muted); row.addView(label);
         break;
       }
     }
@@ -127,6 +126,8 @@ final class VoiceCard {
     // duration label plus 4 buttons -- without this, the last one or two controls (typically
     // Save) can be laid out past the visible width and become unreachable, a real bug found
     // during manual device testing after A08 shipped this row without it.
+    // The scroller takes every touch that reaches it, so the row itself offers the message menu.
+    MessageActions.attach(activity, row, m);
     HorizontalScrollView scroll = new HorizontalScrollView(activity);
     scroll.setHorizontalScrollBarEnabled(false);
     scroll.addView(row);

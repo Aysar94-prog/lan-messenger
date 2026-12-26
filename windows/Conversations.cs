@@ -195,7 +195,7 @@ public sealed partial class PeerEngine
     // the id must also appear inside the attachment's filename (Voice Messages' marked
     // `voice-<message-id>.lanvoice.wav` — see VoiceDrafts.cs SendVoiceDraft). Every other
     // caller leaves it null and gets a freshly generated id, unchanged from before.
-    async Task QueueContentAsync(string conversation,string text,string fileName,Stream? data,int declaredSize,Action<long>? onProgress,string? explicitId=null)
+    async Task QueueContentAsync(string conversation,string text,string fileName,Stream? data,int declaredSize,Action<long>? onProgress,string? explicitId=null,string? expectedHash=null)
     {
         text=text.Trim();if(text.Length>2000||(data==null&&text.Length==0)){data?.Dispose();throw new IOException("Messages must contain 1–2000 characters.");}
         if(data!=null&&declaredSize>MaxFileSize){data.Dispose();throw new IOException($"Files must be {MaxFileSize/1024/1024} MB or smaller.");}
@@ -209,6 +209,7 @@ public sealed partial class PeerEngine
         if(data!=null)using(data){
             var placeholder=new Message(id,Id,recipients[0],text,at,"Queued",groupId,fileName,declaredSize,"");
             hash=await StoreAttachmentStream(placeholder,data,declaredSize,onProgress);
+            if(expectedHash!=null&&hash!=expectedHash){try{File.Delete(AttachmentPath(placeholder));}catch{}throw new IOException("The saved file is damaged or has changed.");}
         }
         var signature=groupId.Length>0?Convert.ToBase64String(identity.Sign(CanonicalBytes(id,groupId,Id,at,text,fileName,declaredSize,hash))):"";
         var batch=recipients.Select(to=>new Message(id,Id,to,text,at,"Queued",groupId,fileName,declaredSize,hash,signature,groupId.Length>0)).ToArray();
@@ -338,6 +339,7 @@ public sealed partial class PeerEngine
     void CheckOwnershipHandoffConvergence(string groupId)
     {
         bool converged;
+        if(!PendingOwnershipHandoff(groupId))return;
         using(WriteState()){
             if(!pendingOwnershipHandoff.Contains(groupId))return;
             if(!groups.TryGetValue(groupId,out var g))return;

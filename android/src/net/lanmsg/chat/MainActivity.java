@@ -13,9 +13,7 @@ import java.util.*;
 import java.net.*;
 import java.io.*;
 import android.net.Uri;
-import android.provider.OpenableColumns;
 import android.provider.MediaStore;
-import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Rect;
@@ -24,7 +22,18 @@ import android.text.TextUtils;
 
 public class MainActivity extends Activity {
   final Handler ui=new Handler(Looper.getMainLooper());
-  final int ink=Color.rgb(26,27,31),accent=Color.rgb(47,111,237),headerDark=Color.rgb(26,43,74),chatBg=Color.rgb(238,241,246),bubbleMine=Color.rgb(214,231,255),seenBlue=Color.rgb(154,190,250),panelBg=Color.rgb(240,242,246);
+  // Replaced as a whole when the theme changes; see Theme.apply and rebuildScreen.
+  Theme theme=Theme.LIGHT; int themeMode;
+  String filterText="";
+  // The people screen was drawn before the messages loaded, so its own-picture button has no name yet.
+  boolean ownPictureWaiting;
+  // The quote line each conversation's next message will carry, set by Reply until sent or cancelled.
+  final Map<String,String> replies=new HashMap<>(); LinearLayout replyBar;
+  // Position in the open conversation: how many of the newest messages are left out while reading
+  // around an old search result, the message to scroll to next, and what arrived below meanwhile.
+  int skipNewest,unseenBelow,lastTotal=-1; String focusMessage; Button jumpLatest;
+  // A scroll to the newest message is on its way, so another redraw before it must still count as "at the end".
+  boolean stickToEnd;
   // ── Voice calls (A08-A10) ──
   // The Activity holds no call state of its own: it binds to the service-owned CallUi, reads
   // immutable snapshots, and issues commands. The call overlay lives on the stage, so it covers
@@ -57,7 +66,7 @@ public class MainActivity extends Activity {
   boolean callCameraResultReturned,callCameraResultGranted;
   final int[] namePalette={Color.rgb(233,30,99),Color.rgb(156,39,176),Color.rgb(63,81,181),Color.rgb(230,126,0),Color.rgb(0,137,123),Color.rgb(121,85,72),Color.rgb(216,67,21)};
   int nameColor(String id){int h=0;for(int i=0;i<id.length();i++)h=h*31+id.charAt(i);return namePalette[Math.abs(h)%namePalette.length];}
-  LinearLayout root,chrome,body,feed,attachmentDraft; TextView status,heading; ScrollView scroll; EditText composer; Button send;
+  LinearLayout root,chrome,body,feed,attachmentDraft; TextView status,heading,subheading; ScrollView scroll; EditText composer; Button send;
   String selected=null,lastSignature="",attachmentTarget=null,pendingOpen=null,pendingAttachmentName="",pendingAttachmentTarget=null; Uri cameraUri; File cameraFile; PeerEngine.Message exportMessage; boolean active; final Map<String,String> drafts=new HashMap<>();
   // The picked attachment's Uri and size, not its bytes — a 1 GB attachment is never fully read
   // into memory just to sit in the compose draft; it's streamed only once actually queued to send.
@@ -158,13 +167,17 @@ public class MainActivity extends Activity {
   // covers service/presence state that has no reliable engine notification.
   final Runnable tick=new Runnable(){public void run(){if(!active)return;watchEngineRendering();if(callUi==null)bindCalls();reconcileCallCameraPermission();VoiceUi.tickVoiceRecording(MainActivity.this);if(activePlayerUiRefresh!=null)activePlayerUiRefresh.run();renderCallBar();CallView.render(MainActivity.this);if(android.os.SystemClock.elapsedRealtime()-lastFullRenderAt>=5000){if(engine()==null)render();else requestFullRender();}if(active)ui.postDelayed(this,1000);}};
   int dp(int x){return (int)(x*getResources().getDisplayMetrics().density);}
-  TextView label(String text,int size){TextView t=new TextView(this);t.setText(text);t.setTextColor(ink);t.setTextSize(size);t.setPadding(0,dp(6),0,dp(6));return t;}
+  TextView label(String text,int size){TextView t=new TextView(this);t.setText(text);t.setTextColor(theme.ink);t.setTextSize(size);t.setPadding(0,dp(6),0,dp(6));return t;}
+  /** A dialog's own view starts at the very edge of the window; this lines it up with the title. */
+  View padded(View content){FrameLayout frame=new FrameLayout(this);frame.setPadding(dp(20),dp(4),dp(20),0);frame.addView(content);return frame;}
+  String initial(String name){return name.isEmpty()?"?":new String(Character.toChars(name.codePointAt(0))).toUpperCase(Locale.ROOT);}
+  android.graphics.drawable.Drawable ripple(android.graphics.drawable.Drawable content){return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(theme.press),content,content==null?bg(Color.WHITE):null);}
   LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
   // Pill-shaped: a light accent-tinted fill with bold accent text, matching the compose row's
   // rounded icon buttons instead of the platform's default rectangular button chrome. Contexts
   // that need a different look (menu rows, voice-card inline text buttons) already override the
   // background afterward, so this only changes the ones that did not ask for anything else.
-  Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);b.setTextColor(accent);b.setPadding(dp(16),dp(8),dp(16),dp(8));b.setBackground(pillBg(Color.rgb(224,233,250)));return b;}
+  Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(14);b.setTypeface(null,Typeface.BOLD);b.setTextColor(theme.accent);b.setPadding(dp(16),dp(8),dp(16),dp(8));b.setBackground(pillBg(theme.pill));b.setStateListAnimator(null);return b;}
   GradientDrawable pillBg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(20));return d;}
   GradientDrawable circleBg(int c,int diameterDp){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(diameterDp)/2f);return d;}
   /** A round control carrying one glyph, used for the in-call toggles and for the list's call
@@ -175,11 +188,10 @@ public class MainActivity extends Activity {
    *  which is in force -- because a single toggle whose state only lives in its icon is
    *  indistinguishable from one that does nothing when pressed. */
   Button dotButton(String glyph,String description,boolean on){return dotButton(glyph,description,on,56);}
-  // A neutral light-gray circular icon button for the compose row (dotButton's translucent-white
-  // "off" look is tuned for the call screen's dark background, invisible against this screen's
-  // light one).
-  Button composeIcon(String glyph,String description){Button b=new Button(this);b.setText(glyph);b.setAllCaps(false);b.setTextSize(18);b.setPadding(0,0,0,0);b.setGravity(android.view.Gravity.CENTER);b.setContentDescription(description);b.setBackground(circleBg(Color.rgb(241,242,245),44));b.setTextColor(ink);return b;}
-  Button dotButton(String glyph,String description,boolean on,int diameterDp){Button b=new Button(this);b.setText(glyph);b.setAllCaps(false);b.setTextSize(diameterDp>=56?24:20);b.setPadding(0,0,0,0);b.setGravity(android.view.Gravity.CENTER);b.setContentDescription(description);b.setBackground(circleBg(on?accent:Color.argb(70,255,255,255),diameterDp));b.setTextColor(on?Color.WHITE:Color.rgb(214,224,232));return b;}
+  // A neutral circular icon button for the compose row (dotButton's translucent-white "off" look
+  // is tuned for the call screen, which is dark in both themes).
+  Button composeIcon(String glyph,String description){Button b=new Button(this);b.setText(glyph);b.setAllCaps(false);b.setTextSize(18);b.setPadding(0,0,0,0);b.setGravity(android.view.Gravity.CENTER);b.setContentDescription(description);b.setBackground(circleBg(theme.field,44));b.setStateListAnimator(null);b.setTextColor(theme.ink);return b;}
+  Button dotButton(String glyph,String description,boolean on,int diameterDp){Button b=new Button(this);b.setText(glyph);b.setAllCaps(false);b.setTextSize(diameterDp>=56?24:20);b.setPadding(0,0,0,0);b.setGravity(android.view.Gravity.CENTER);b.setContentDescription(description);b.setBackground(circleBg(on?theme.fill:Color.argb(70,255,255,255),diameterDp));b.setTextColor(on?Color.WHITE:Color.rgb(214,224,232));return b;}
   TextView circle(String letter,int color,int diameterDp,int textSize){TextView t=new TextView(this);t.setText(letter);t.setTextColor(Color.WHITE);t.setTypeface(null,Typeface.BOLD);t.setTextSize(textSize);t.setGravity(android.view.Gravity.CENTER);t.setBackground(circleBg(color,diameterDp));return t;}
   /** The peer's name on the call screen's header bar: bold, uppercase, white, flush left.
    *
@@ -207,14 +219,14 @@ public class MainActivity extends Activity {
     glyph.setRotation(135f);glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     FrameLayout.LayoutParams g=new FrameLayout.LayoutParams(-1,-1);g.setMargins(dp(6),dp(6),dp(6),dp(6));
     wrap.addView(glyph,g);return wrap;}
-  EditText input(String hint,int max){EditText e=new EditText(this);e.setHint(hint);e.setTextSize(17);e.setSingleLine(true);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});return e;}
+  EditText input(String hint,int max){EditText e=new EditText(this);e.setHint(hint);e.setTextColor(theme.ink);e.setHintTextColor(theme.muted);e.setTextSize(17);e.setSingleLine(true);e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});return e;}
   GradientDrawable bg(int c){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(12));return d;}
-  @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(headerDark);getWindow().setNavigationBarColor(Color.WHITE);pendingOpen=getIntent().getStringExtra("conversation");
+  @Override public void onCreate(Bundle state){super.onCreate(state);Theme.apply(this,Theme.SYSTEM);pendingOpen=getIntent().getStringExtra("conversation");
     // The people rows are filtered by a persisted preference, so the first render has to wait for
     // the read instead of flashing unfiltered rows and then hiding them. Reading preferences
     // touches disk, so it stays off the UI thread. The saved Online request starts the service
     // after the first render; an Offline request binds locally without starting networking.
-    new Thread(()->{final boolean offlineValue=PeopleListView.readShowOffline(this);final boolean hideGroupsValue=PeopleListView.readHideGroups(this);final boolean online=getSharedPreferences("lan_messenger_connection",MODE_PRIVATE).getBoolean("default_online",true);ui.post(()->{if(isDestroyed())return;showOffline=offlineValue;hideGroups=hideGroupsValue;showPeople();bindService(new Intent(this,MessengerService.class),serviceConnection,BIND_AUTO_CREATE);if(online)startConnection();});},"lan-ui-preference").start();
+    new Thread(()->{final boolean offlineValue=PeopleListView.readShowOffline(this);final boolean hideGroupsValue=PeopleListView.readHideGroups(this);final int themeValue=Theme.read(this);ConversationPrefs.read(this,ConversationPrefs.PINNED);MessageActions.cleanShared(this,3600_000);final boolean online=getSharedPreferences("lan_messenger_connection",MODE_PRIVATE).getBoolean("default_online",true);ui.post(()->{if(isDestroyed())return;showOffline=offlineValue;hideGroups=hideGroupsValue;Theme.apply(this,themeValue);showPeople();bindService(new Intent(this,MessengerService.class),serviceConnection,BIND_AUTO_CREATE);if(online)startConnection();});},"lan-ui-preference").start();
     requestNotificationPermissionOnce();}
 
   /** Whether this device may post notifications.  False on Android 13+ when POST_NOTIFICATIONS is
@@ -253,12 +265,28 @@ public class MainActivity extends Activity {
     // be dropped with the old tree. The retained terminal snapshot survives on the view-model, so
     // the end reason is still shown by the next render.
     CallView.forgetOverlay();callBar=null;callBarTag=null;callBarSummary=null;
-    stage=new FrameLayout(this);chrome=column();chrome.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);chrome.setBackgroundColor(panelBg);stage.addView(chrome,new FrameLayout.LayoutParams(-1,-1));setContentView(stage);
+    stage=new FrameLayout(this);chrome=column();chrome.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);chrome.setBackgroundColor(theme.panel);stage.addView(chrome,new FrameLayout.LayoutParams(-1,-1));setContentView(stage);
     LinearLayout content=column();content.setPadding(dp(18),dp(10),dp(18),dp(8));chrome.addView(content,new LinearLayout.LayoutParams(-1,0,1));root=content;
-    status=label("Finding people on your network…",14);}
+    // Takes the initial focus, so opening a screen never puts the cursor in its text field.
+    content.setFocusableInTouchMode(true);
+    status=label("Finding people on your network…",13);status.setTextColor(theme.muted);}
+  /** Draws the current screen again in the current theme. Draft, attachment, reply, filter and any
+   *  live call are Activity or service state, so they are simply drawn again too. */
+  void rebuildScreen(){
+    if(root==null)return;String chat=selected;int at=scroll==null?0:scroll.getScrollY(),cursor=composer==null?0:composer.getSelectionEnd();boolean typing=composer!=null&&composer.hasFocus();
+    if(chat==null)showPeople();else showChat(chat);
+    if(composer!=null){composer.setSelection(Math.min(Math.max(0,cursor),composer.length()));if(typing)composer.requestFocus();}
+    scroll.post(()->scroll.scrollTo(0,at));
+  }
+  @Override public void onConfigurationChanged(android.content.res.Configuration changed){super.onConfigurationChanged(changed);if(Theme.apply(this,themeMode))rebuildScreen();}
+  /** Leaves an old search result for the newest messages, without drawing everything in between. */
+  void leaveHistory(){if(skipNewest>0&&selected!=null)visibleMessageCounts.put(selected,20);skipNewest=0;focusMessage=null;}
+  void tooLong(int length){Toast.makeText(this,"With the quote this is "+length+" characters. Messages hold up to "+MessageText.MAX_LENGTH+": shorten it or cancel the reply.",Toast.LENGTH_LONG).show();}
+  /** The quote goes away only once a message carrying it is stored; a failed send keeps it. */
+  void replySent(String conversation,String quote,String sent){if(quote==null||sent.isEmpty()||!quote.equals(replies.get(conversation)))return;replies.remove(conversation);if(conversation.equals(selected))MessageActions.renderReply(this);}
   void saveDraft(){if(selected!=null&&composer!=null)drafts.put(selected,composer.getText().toString());}
-  void showPeople(){saveDraft();if(recordingConversation!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);AttachmentFlow.clearPendingAttachment(this);selected=null;composer=null;lastSignature="";frame();
-    LinearLayout headerBar=new LinearLayout(this);headerBar.setOrientation(LinearLayout.HORIZONTAL);headerBar.setGravity(android.view.Gravity.CENTER_VERTICAL);headerBar.setBackgroundColor(headerDark);headerBar.setPadding(dp(18),dp(14),dp(18),dp(14));
+  void showPeople(){saveDraft();if(recordingConversation!=null)VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);AttachmentFlow.clearPendingAttachment(this);leaveHistory();selected=null;composer=null;replyBar=null;jumpLatest=null;lastSignature="";frame();
+    LinearLayout headerBar=new LinearLayout(this);headerBar.setOrientation(LinearLayout.HORIZONTAL);headerBar.setGravity(android.view.Gravity.CENTER_VERTICAL);headerBar.setBackgroundColor(theme.header);headerBar.setPadding(dp(18),dp(14),dp(18),dp(14));
     TextView title=label("LAN Messenger",20);title.setTypeface(null,Typeface.BOLD);title.setTextColor(Color.WHITE);title.setPadding(0,0,0,0);headerBar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button menuButton=PeopleListView.barButton(this,"☰",20);menuButton.setContentDescription("Menu");menuButton.setOnClickListener(v->PeopleListView.openMenu(this));headerBar.addView(menuButton);
     chrome.addView(headerBar,0);
@@ -269,15 +297,16 @@ public class MainActivity extends Activity {
     LinearLayout tools=new LinearLayout(this);tools.setGravity(android.view.Gravity.CENTER_VERTICAL);
     FrameLayout avatarWrap=new FrameLayout(this);LinearLayout.LayoutParams avatarWrapParams=new LinearLayout.LayoutParams(dp(40),dp(40));avatarWrapParams.setMargins(0,0,dp(8),0);tools.addView(avatarWrap,avatarWrapParams);
     ImageView avatarView=new ImageView(this);avatarView.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));avatarView.setScaleType(ImageView.ScaleType.CENTER_CROP);avatarView.setClipToOutline(true);
-    PeerEngine ownEngine=engine();byte[] ownAvatar=ownEngine==null?null:ownEngine.avatar();
+    PeerEngine ownEngine=engine();ownPictureWaiting=ownEngine==null;byte[] ownAvatar=ownEngine==null?null:ownEngine.avatar();
     Bitmap ownBitmap=ownAvatar==null?null:inlineBitmap(ownAvatar);
     if(ownBitmap!=null){avatarView.setImageBitmap(ownBitmap);avatarWrap.addView(avatarView);}
-    else{avatarWrap.setBackground(circleBg(accent,40));String initial=ownEngine!=null&&!ownEngine.name.isEmpty()?ownEngine.name.substring(0,1).toUpperCase(Locale.ROOT):"?";TextView t=new TextView(this);t.setText(initial);t.setTextColor(Color.WHITE);t.setTypeface(null,Typeface.BOLD);t.setGravity(android.view.Gravity.CENTER);avatarWrap.addView(t,new FrameLayout.LayoutParams(-1,-1));}
+    else{avatarWrap.setBackground(circleBg(theme.fill,40));String initial=initial(ownEngine==null?"":ownEngine.name);TextView t=new TextView(this);t.setText(initial);t.setTextColor(Color.WHITE);t.setTypeface(null,Typeface.BOLD);t.setGravity(android.view.Gravity.CENTER);avatarWrap.addView(t,new FrameLayout.LayoutParams(-1,-1));}
     avatarWrap.setOnClickListener(v->changeAvatar());
     // Profile and About moved into the side menu to keep this row to the per-conversation actions.
-     Button refresh=button("Refresh"),add=button("Add by IP");refreshButton=refresh;addAddressButton=add;tools.addView(refresh);tools.addView(add);Button group=button("New group");tools.addView(group);group.setOnClickListener(v->createGroup());HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolScroll.addView(tools);root.addView(toolScroll);
+     Button refresh=button("Refresh"),add=button("Add by IP");refreshButton=refresh;addAddressButton=add;LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);gap.setMargins(0,0,dp(8),0);tools.addView(refresh,gap);tools.addView(add,gap);Button group=button("New group");tools.addView(group);group.setOnClickListener(v->createGroup());HorizontalScrollView toolScroll=new HorizontalScrollView(this);toolScroll.setHorizontalScrollBarEnabled(false);toolScroll.addView(tools);root.addView(toolScroll);
     refresh.setOnClickListener(v->{PeerEngine e=engine();if(e!=null&&host!=null&&"Online".equals(host.state))new Thread(()->{try{e.announce();}catch(Exception ignored){}}).start();lastSignature="";render();});add.setOnClickListener(v->addAddress());
-    root.addView(label("Conversations",20));scroll=new ScrollView(this);body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));root.addView(label("Saved contacts stay saved when hidden.\nOnly devices using LAN Messenger appear.",14));render();
+    LinearLayout.LayoutParams filterParams=new LinearLayout.LayoutParams(-1,-2);filterParams.setMargins(0,dp(10),0,dp(6));root.addView(PeopleListView.filterBox(this),filterParams);
+    scroll=new ScrollView(this);body=column();scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));TextView foot=label("Saved contacts stay saved when hidden.\nOnly devices using LAN Messenger appear.",12);foot.setTextColor(theme.muted);root.addView(foot);render();
   }
   // One compact bar (back + avatar + name/status + overflow) replaces the old stack of app-title
   // bar + a separate button row + a separate heading row, to leave more vertical room for the chat.
@@ -292,19 +321,21 @@ public class MainActivity extends Activity {
   void buildCallBar(){
     callBar=new LinearLayout(this);callBar.setOrientation(LinearLayout.HORIZONTAL);
     callBar.setGravity(android.view.Gravity.CENTER_VERTICAL);
-    callBar.setBackgroundColor(headerDark);callBar.setPadding(dp(18),dp(8),dp(12),dp(8));
+    callBar.setBackgroundColor(theme.header);callBar.setPadding(dp(18),dp(8),dp(12),dp(8));
     callBar.setVisibility(View.GONE);
     chrome.addView(callBar,1);
   }
 
-  void showChat(String id){saveDraft();if(recordingConversation!=null&&!recordingConversation.equals(id))VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);if(pendingAttachmentTarget!=null&&!pendingAttachmentTarget.equals(id))AttachmentFlow.clearPendingAttachment(this);selected=id;lastSignature="";visibleMessageCounts.putIfAbsent(id,10);frame();
-    PeerEngine chatEngine=engine();boolean isGroup=false;String chatInitial="?";int chatColor=accent;String chatName="this device";
-    if(chatEngine!=null){for(PeerEngine.Group g:chatEngine.groups())if(g.id.equals(id)){isGroup=true;chatColor=Color.rgb(156,124,224);chatInitial="G";chatName=g.name;}
-      if(!isGroup)for(PeerEngine.Peer p:chatEngine.peers())if(p.id.equals(id)){chatColor=nameColor(p.id);chatInitial=p.name.isEmpty()?"?":p.name.substring(0,1).toUpperCase(Locale.ROOT);chatName=p.name;}}
-    LinearLayout chatHeader=new LinearLayout(this);chatHeader.setOrientation(LinearLayout.HORIZONTAL);chatHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);chatHeader.setBackgroundColor(headerDark);chatHeader.setPadding(dp(2),dp(6),dp(10),dp(6));
-    Button back=new Button(this);back.setText("‹");back.setAllCaps(false);back.setTextSize(24);back.setTextColor(Color.WHITE);back.setBackgroundColor(Color.TRANSPARENT);back.setMinWidth(dp(46));back.setOnClickListener(v->showPeople());chatHeader.addView(back);
+  void showChat(String id){saveDraft();if(recordingConversation!=null&&!recordingConversation.equals(id))VoiceUi.stopVoiceRecording(this);VoicePlayback.stopActivePlayer(this);if(pendingAttachmentTarget!=null&&!pendingAttachmentTarget.equals(id))AttachmentFlow.clearPendingAttachment(this);if(!id.equals(selected))leaveHistory();selected=id;lastSignature="";lastVoicePanel="";visibleMessageCounts.putIfAbsent(id,ChatFeed.FIRST_PAGE);frame();
+    PeerEngine chatEngine=engine();boolean isGroup=false;String chatInitial="?";int chatColor=theme.fill;String chatName="this device";
+    if(chatEngine!=null){for(PeerEngine.Group g:chatEngine.groups())if(g.id.equals(id)){isGroup=true;chatColor=theme.groupFill;chatInitial="G";chatName=g.name;}
+      if(!isGroup)for(PeerEngine.Peer p:chatEngine.peers())if(p.id.equals(id)){chatColor=nameColor(p.id);chatInitial=initial(p.name);chatName=p.name;}}
+    LinearLayout chatHeader=new LinearLayout(this);chatHeader.setOrientation(LinearLayout.HORIZONTAL);chatHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);chatHeader.setBackgroundColor(theme.header);chatHeader.setPadding(dp(2),dp(6),dp(10),dp(6));
+    Button back=new Button(this);back.setText("‹");back.setAllCaps(false);back.setTextSize(24);back.setTextColor(Color.WHITE);back.setBackgroundColor(Color.TRANSPARENT);back.setMinWidth(dp(44));back.setMinimumWidth(dp(44));back.setPadding(0,0,0,0);back.setContentDescription("Back to conversations");back.setOnClickListener(v->showPeople());chatHeader.addView(back);
     FrameLayout chatAvatar=new FrameLayout(this);chatAvatar.setBackground(circleBg(chatColor,36));TextView chatAvatarText=new TextView(this);chatAvatarText.setText(chatInitial);chatAvatarText.setTextColor(Color.WHITE);chatAvatarText.setTypeface(null,Typeface.BOLD);chatAvatarText.setGravity(android.view.Gravity.CENTER);chatAvatar.addView(chatAvatarText,new FrameLayout.LayoutParams(-1,-1));LinearLayout.LayoutParams chatAvatarParams=new LinearLayout.LayoutParams(dp(36),dp(36));chatAvatarParams.setMargins(0,0,dp(10),0);chatHeader.addView(chatAvatar,chatAvatarParams);
-    heading=new TextView(this);heading.setTextColor(Color.WHITE);heading.setTypeface(null,Typeface.BOLD);heading.setTextSize(15);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);chatHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+    heading=new TextView(this);heading.setTextColor(Color.WHITE);heading.setTypeface(null,Typeface.BOLD);heading.setTextSize(15);heading.setSingleLine(true);heading.setEllipsize(TextUtils.TruncateAt.END);heading.setGravity(android.view.Gravity.LEFT);
+    subheading=new TextView(this);subheading.setTextColor(Color.rgb(196,208,230));subheading.setTextSize(12);subheading.setSingleLine(true);subheading.setEllipsize(TextUtils.TruncateAt.END);
+    LinearLayout names=column();names.addView(heading);names.addView(subheading);LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,-2,1);nameParams.setMargins(0,0,dp(8),0);chatHeader.addView(names,nameParams);
     // The call control sits beside the name it calls, the way a messenger chat header carries it.
     // It used to be reachable only through the overflow menu, two taps in and easy to forget, which
     // is why the app looked like it had no way to call at all. It stays enabled for a device that
@@ -320,23 +351,16 @@ public class MainActivity extends Activity {
       chatHeader.addView(callNow,callParams);
       chatHeader.addView(videoNow,new LinearLayout.LayoutParams(dp(40),dp(40)));
     }
-    Button more=new Button(this);more.setText("⋮");more.setAllCaps(false);more.setTextSize(20);more.setTextColor(Color.WHITE);more.setBackgroundColor(Color.TRANSPARENT);more.setOnClickListener(v->chatMenu(more));chatHeader.addView(more);
+    Button more=new Button(this);more.setText("⋮");more.setAllCaps(false);more.setTextSize(20);more.setTextColor(Color.WHITE);more.setBackgroundColor(Color.TRANSPARENT);more.setMinWidth(dp(44));more.setMinimumWidth(dp(44));more.setPadding(0,0,0,0);more.setContentDescription("Conversation options");more.setOnClickListener(v->chatMenu(more));chatHeader.addView(more);
     chrome.addView(chatHeader,0);
     // Same reason as the people screen: a live call must keep a way back into the call screen from
     // wherever the user is, and the chat control on the call screen is how they get here.
     buildCallBar();
     final boolean isGroupFinal=isGroup;
-    final TextView[] noticeHolder={null};if(isGroupFinal){noticeHolder[0]=label("Group messages and their attachments are automatically deleted after 7 days of being sent.",12);noticeHolder[0].setTextColor(Color.rgb(112,128,144));root.addView(noticeHolder[0]);}
-    scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(chatBg);feed=column();feed.setPadding(dp(6),dp(6),dp(6),dp(6));scroll.addView(feed);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-    scroll.setOnScrollChangeListener((View.OnScrollChangeListener)(view,x,y,oldX,oldY)->{
-      if(loadingEarlier||y>dp(24)||oldY<=y||selected==null)return;
-      PeerEngine engine=engine();if(engine==null)return;
-      int current=visibleMessageCounts.getOrDefault(selected,10);
-      if(engine.recentMessages(selected,current+20).totalCount<=current)return;
-      loadingEarlier=true;int previousHeight=feed.getHeight();visibleMessageCounts.put(selected,current+20);lastSignature="";render();
-      scroll.post(()->{scroll.scrollTo(0,Math.max(0,feed.getHeight()-previousHeight));loadingEarlier=false;});
-    });
-    attachmentDraft=column();root.addView(attachmentDraft);composer=input("Write a message or caption…",2000);composer.setSingleLine(false);composer.setMaxLines(4);composer.setText(drafts.containsKey(id)?drafts.get(id):"");root.addView(composer);
+    final TextView[] noticeHolder={null};if(isGroupFinal){noticeHolder[0]=label("Group messages and their attachments are automatically deleted after 7 days of being sent.",12);noticeHolder[0].setTextColor(theme.muted);root.addView(noticeHolder[0]);}
+    root.addView(ChatFeed.build(this),new LinearLayout.LayoutParams(-1,0,1));
+    replyBar=new LinearLayout(this);replyBar.setGravity(android.view.Gravity.CENTER_VERTICAL);root.addView(replyBar);MessageActions.renderReply(this);
+    attachmentDraft=column();root.addView(attachmentDraft);composer=input("Write a message or caption…",MessageText.MAX_LENGTH);composer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);composer.setSingleLine(false);composer.setMaxLines(4);composer.setText(drafts.containsKey(id)?drafts.get(id):"");root.addView(composer);
     composer.addTextChangedListener(new android.text.TextWatcher(){
       @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
       @Override public void onTextChanged(CharSequence s,int start,int before,int count){}
@@ -380,7 +404,7 @@ public class MainActivity extends Activity {
     send.setOnClickListener(v->{
       PeerEngine e=engine();if(e==null){Toast.makeText(this,"Local messages are still loading.",Toast.LENGTH_SHORT).show();return;}
       if(pendingAttachmentUri==null&&composer.getText().toString().trim().isEmpty())return;
-      String target=selected;String caption=composer.getText().toString();Uri uri=pendingAttachmentUri;long size=pendingAttachmentSize;String name=pendingAttachmentName;File cameraFile2=pendingCameraFile;boolean fastMode=pendingFast;
+      String target=selected,quote=replies.get(target),caption=MessageText.reply(quote,composer.getText().toString());if(caption.length()>MessageText.MAX_LENGTH){tooLong(caption.length());return;}Uri uri=pendingAttachmentUri;long size=pendingAttachmentSize;String name=pendingAttachmentName;File cameraFile2=pendingCameraFile;boolean fastMode=pendingFast;
       sendBusy=true;send.setEnabled(false);composer.setEnabled(false);
       // Runs the actual encrypt+store (and, for a large file, real work) off the UI thread — this
       // used to happen synchronously in this click listener, which could freeze the app or trigger
@@ -394,7 +418,7 @@ public class MainActivity extends Activity {
             }
             if(cameraFile2!=null)cameraFile2.delete();
           }else e.queueLocal(target,caption);
-          ui.post(()->{if(target.equals(selected)){composer.setText("");drafts.remove(target);}if(uri==pendingAttachmentUri)AttachmentFlow.clearPendingAttachment(this);sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);lastSignature="";render();});
+          ui.post(()->{drafts.remove(target);replySent(target,quote,caption);if(target.equals(selected)){composer.setText("");leaveHistory();stickToEnd=true;}if(uri==pendingAttachmentUri)AttachmentFlow.clearPendingAttachment(this);sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);lastSignature="";render();});
           if(uri==null)try{e.flush();}catch(Exception ignored){}
         }catch(Exception error){ui.post(()->{sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);problem(error);});}
       },"lan-send").start();
@@ -406,7 +430,7 @@ public class MainActivity extends Activity {
       Rect visible=new Rect();decor.getWindowVisibleDisplayFrame(visible);int screenHeight=decor.getRootView().getHeight();int keypadHeight=screenHeight-visible.bottom;boolean keyboardVisible=keypadHeight>screenHeight*0.15;
       if(keyboardVisible==keyboardWasVisible[0])return;keyboardWasVisible[0]=keyboardVisible;
       if(noticeHolder[0]!=null)noticeHolder[0].setVisibility(keyboardVisible?View.GONE:View.VISIBLE);
-      if(keyboardVisible)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+      if(keyboardVisible&&ChatFeed.atBottom(this))scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     };
     decor.getViewTreeObserver().addOnGlobalLayoutListener(keyboardListener);
   }
@@ -437,93 +461,15 @@ public class MainActivity extends Activity {
     }
     updateProgressLabels(e);
     if(pendingOpen!=null){String target=pendingOpen;pendingOpen=null;showChat(target);return;}
+    if(ShareReceiver.waiting!=null)ui.post(()->ShareReceiver.offer(this));
     if(selected!=null)try{e.markRead(selected);}catch(Exception ignored){}
     List<PeerEngine.Peer> people=e.peers();Collections.sort(people,(a,b)->a.online()==b.online()?a.name.compareToIgnoreCase(b.name):(a.online()?-1:1));int online=0;if("Online".equals(host.state))for(PeerEngine.Peer p:people)if(p.online())online++;status.setText((host.problem.isEmpty()?(e.directOnly()&&"Online".equals(host.state)?"Direct connections":host.state):host.state+" · "+host.problem)+" · "+online+" online · "+e.pending()+" queued · "+e.name);
-    if(selected==null){
-      // Most recently active conversation first, like a typical chat app — groups and contacts mixed
-      // together by last message time, not name/online order. {lastActivity, isGroup, id, group-or-peer}
-      List<Object[]> convos=new ArrayList<>();
-      Map<String,PeerEngine.ConversationSummary> summaries=e.conversationSummaries();
-      java.util.function.ToIntFunction<String> unread=id->{PeerEngine.ConversationSummary summary=summaries.get(id);return summary==null?0:summary.unread;};
-      // Presentation-time filter only, same shape as the offline-peer filter below: skipped while
-      // building the visible list, but the engine keeps the group, its messages, unread count and
-      // queued sends untouched, and an incoming deep link or an already-open chat still reaches it.
-      if(!hideGroups)for(PeerEngine.Group g:e.groups()){PeerEngine.ConversationSummary summary=summaries.get(g.id);convos.add(new Object[]{summary==null?0L:summary.lastActivity,Boolean.TRUE,g.id,g});}
-      // Presentation-time filter only. An offline direct peer is skipped while building the visible
-      // list, but the engine keeps the peer, its messages, unread count and queued sends untouched,
-      // and an incoming deep link or an already-open chat still reaches it. Group rows are never
-      // filtered by this one, so a group whose members are all offline stays reachable.
-       for(PeerEngine.Peer p:people){if(!showOffline&&"Online".equals(host.state)&&!p.online())continue;PeerEngine.ConversationSummary summary=summaries.get(p.id);convos.add(new Object[]{summary==null?0L:summary.lastActivity,Boolean.FALSE,p.id,p});}
-      convos.sort((x,y)->Long.compare((Long)y[0],(Long)x[0]));
-      // The preferences are part of the signature because they also decide the empty-state hint,
-      // which is a rendered row of its own and would otherwise survive a toggle with the wrong wording.
-       StringBuilder signature=new StringBuilder(showOffline?"offline-shown:":"offline-hidden:").append(host.state).append(hideGroups?"groups-hidden:":"groups-shown:");for(Object[] c:convos){signature.append(c[2]).append(c[0]).append(unread.applyAsInt((String)c[2]));if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];signature.append(g.name).append(g.members.length).append(e.pendingOwnershipHandoff(g.id));}else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];signature.append(p.name).append(p.online()).append(p.security());}}
-      if(signature.toString().equals(lastSignature)&&body.getChildCount()>0)return;lastSignature=signature.toString();body.removeAllViews();
-      if(convos.isEmpty()){
-        if(people.isEmpty()&&e.groups().isEmpty())body.addView(label("No contacts yet.\n\nOpen LAN Messenger on another phone or computer connected to the same Wi-Fi. No host computer is needed.\n\nIf your router blocks discovery, use Add by IP.",17));
-        else if(hideGroups&&!e.groups().isEmpty()&&(showOffline||online>0))body.addView(label("No conversations to show.\n\nGroups are hidden from this list. Open the menu and turn off Hide groups to see them again.",17));
-        else body.addView(label(showOffline?"No conversations yet.\n\nOpen LAN Messenger on another phone or computer connected to the same Wi-Fi, or use Add by IP.":"No conversations to show.\n\nEvery contact is offline right now and hidden from this list, and groups may be hidden too.\n\nOpen the menu to turn on Show offline users or turn off Hide groups.",17));
-      }
-      for(Object[] c:convos){
-        if((Boolean)c[1]){PeerEngine.Group g=(PeerEngine.Group)c[3];Button contact=button(g.name+"\nGroup · "+g.members.length+" members"+(e.pendingOwnershipHandoff(g.id)?" · Leaving…":""));contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));contact.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(245,243,250)));PeopleListView.addContactRow(this,contact,unread.applyAsInt(g.id),"G",Color.rgb(156,124,224));contact.setOnClickListener(v->showChat(g.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(g.id,g.name,true);return true;});}
-         else{PeerEngine.Peer p=(PeerEngine.Peer)c[3];Button contact=button(p.name+"  ·  "+("Online".equals(host.state)&&p.online()?"Online":"Offline")+"\n"+p.id.substring(0,8)+" · "+p.security());contact.setGravity(android.view.Gravity.LEFT|android.view.Gravity.CENTER_VERTICAL);contact.setPadding(dp(14),dp(10),dp(14),dp(10));String initial=p.name.isEmpty()?"?":p.name.substring(0,1).toUpperCase(Locale.ROOT);PeopleListView.addContactRow(this,contact,unread.applyAsInt(p.id),PeopleListView.peerAvatarView(this,e,p,initial));contact.setOnClickListener(v->showChat(p.id));contact.setOnLongClickListener(v->{confirmDeleteConversation(p.id,p.name,false);return true;});}
-      }
-      return;
-    }
+    if(selected==null&&ownPictureWaiting){showPeople();return;}
+    if(selected==null){PeopleListView.render(this,e,people,online);return;}
     PeerEngine.Peer peer=null;for(PeerEngine.Peer p:people)if(p.id.equals(selected))peer=p;PeerEngine.Group group=null;for(PeerEngine.Group g:e.groups())if(g.id.equals(selected))group=g;if(peer==null&&group==null)return;
     boolean leavingPending=group!=null&&e.pendingOwnershipHandoff(group.id);
-    heading.setText(group!=null?group.name+" · "+group.members.length+" members"+(leavingPending?" · Leaving — waiting for members to catch up":""):peer.name+" · "+("Online".equals(host.state)&&peer.online()?"Online":"Offline")+" · "+peer.security());send.setEnabled(!sendBusy&&!leavingPending&&(group!=null||peer.trusted()));if(!sendBusy)refreshSendIcon();composer.setEnabled(!sendBusy&&!leavingPending);if(recordVoice!=null)recordVoice.setEnabled(send.isEnabled()&&recordingDraftId==null);int visibleCount=visibleMessageCounts.getOrDefault(selected,10);PeerEngine.MessagePage page=e.recentMessages(selected,visibleCount);List<PeerEngine.Message> messages=page.items;
-    int start=0;int hiddenCount=page.totalCount-messages.size();
-    StringBuilder signature=new StringBuilder(selected).append(hiddenCount);for(int i=start;i<messages.size();i++){PeerEngine.Message m=messages.get(i);signature.append(m.id).append(m.status).append(e.hasAttachment(m)).append(e.downloading(m));}if(signature.toString().equals(lastSignature))return;lastSignature=signature.toString();boolean bottom=feed.getHeight()-scroll.getScrollY()-scroll.getHeight()<dp(120);releaseImages(feed);feed.removeAllViews();progressLabels.clear();
-    if(messages.isEmpty())feed.addView(label("Verify this device before chatting.\n\nQueued messages send after both verified devices reconnect. Delivered means saved on the other device.",17));
-    visibleThumbnailKeys.clear();
-    int maxBubble=Math.min(dp(320),(int)(getResources().getDisplayMetrics().widthPixels*0.78));
-    byte[] ownAvatarRaw=e.avatar();Bitmap ownAvatarBmp=ownAvatarRaw==null?null:inlineBitmap(ownAvatarRaw);
-    for(int messageIndex=start;messageIndex<messages.size();messageIndex++){PeerEngine.Message m=messages.get(messageIndex);
-      // A call-history entry (PeerEngine.appendCallLog) renders as a centered system-style pill,
-      // Messenger-style -- not a chat bubble: no sender name/avatar row, no delivery ticks, added
-      // directly to the feed rather than through the mine/theirs bubble wrapper below.
-      CallLogMarker.Info callInfo=CallLogMarker.tryParse(m.fileName);
-      if(callInfo!=null){
-        String peerName=peer!=null?peer.name:(group!=null?group.name:"them");
-        String label=callInfo.isCaller
-          ?("You called "+peerName+(callInfo.connected?" · "+formatCallDuration(callInfo.durationMs):""))
-          :(callInfo.connected?(peerName+" called you · "+formatCallDuration(callInfo.durationMs)):"Missed call");
-        boolean missed=!callInfo.isCaller&&!callInfo.connected;
-        LinearLayout pillColumn=new LinearLayout(this);pillColumn.setOrientation(LinearLayout.VERTICAL);pillColumn.setGravity(android.view.Gravity.CENTER);
-        TextView pill=label("📞  "+label,13);pill.setTextColor(missed?Color.rgb(211,47,47):Color.rgb(112,128,144));pill.setBackground(bg(Color.rgb(236,236,236)));pill.setPadding(dp(12),dp(6),dp(12),dp(6));
-        pillColumn.addView(pill);
-        TextView pillTime=label(android.text.format.DateFormat.format("MMM d, HH:mm",m.time).toString(),11);pillTime.setTextColor(Color.rgb(112,128,144));pillTime.setPadding(0,dp(2),0,0);pillTime.setGravity(android.view.Gravity.CENTER);
-        pillColumn.addView(pillTime);
-        LinearLayout pillRow=new LinearLayout(this);pillRow.setOrientation(LinearLayout.HORIZONTAL);pillRow.setGravity(android.view.Gravity.CENTER);pillRow.addView(pillColumn);
-        LinearLayout.LayoutParams pillWrapParams=new LinearLayout.LayoutParams(-1,-2);pillWrapParams.setMargins(0,dp(5),0,dp(5));
-        feed.addView(pillRow,pillWrapParams);
-        continue;
-      }
-      boolean mine=m.from.equals(e.id);LinearLayout card=column();card.setPadding(dp(12),dp(6),dp(12),dp(8));card.setBackground(bg(mine?bubbleMine:Color.WHITE));
-      LinearLayout whoRow=new LinearLayout(this);whoRow.setOrientation(LinearLayout.HORIZONTAL);whoRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-      String whoName=mine?"You":e.displayName(m.from);int whoColor=mine?accent:nameColor(m.from);
-      LinearLayout.LayoutParams miniAvatarParams=new LinearLayout.LayoutParams(dp(18),dp(18));miniAvatarParams.setMargins(0,0,dp(6),0);
-      byte[] peerAvatarRaw=mine?null:e.peerAvatar(m.from);Bitmap peerAvatarBmp=peerAvatarRaw==null?null:inlineBitmap(peerAvatarRaw);
-      if(mine&&ownAvatarBmp!=null){ImageView miniAvatar=new ImageView(this);miniAvatar.setImageBitmap(ownAvatarBmp);miniAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);miniAvatar.setClipToOutline(true);whoRow.addView(miniAvatar,miniAvatarParams);}
-      else if(peerAvatarBmp!=null){ImageView miniAvatar=new ImageView(this);miniAvatar.setImageBitmap(peerAvatarBmp);miniAvatar.setScaleType(ImageView.ScaleType.CENTER_CROP);miniAvatar.setClipToOutline(true);whoRow.addView(miniAvatar,miniAvatarParams);}
-      else whoRow.addView(circle(whoName.isEmpty()?"?":whoName.substring(0,1).toUpperCase(Locale.ROOT),whoColor,18,9),miniAvatarParams);
-      TextView who=label(whoName,14);who.setPadding(0,0,0,0);who.setTypeface(null,Typeface.BOLD);who.setTextColor(whoColor);whoRow.addView(who);
-      card.addView(whoRow);if(m.fileName.isEmpty()){TextView text=label(m.text,17);text.setMaxWidth(maxBubble);text.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);text.setTextIsSelectable(true);card.addView(text);}else if(VoiceMarker.classify(m.fileName,"Normal",m.id).equals(VoiceMarker.CANDIDATE)){VoiceCard.addVoiceCard(this,card,m);if(!m.text.isEmpty()){TextView caption=label(m.text,17);caption.setMaxWidth(maxBubble);caption.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);caption.setTextIsSelectable(true);card.addView(caption);}}else{Bitmap thumbnail=inlineBitmap(e,m);boolean videoPreview=thumbnail==null&&PeerEngine.isVideoAttachment(m)&&e.hasAttachment(m);
-      // Messenger-style: a usable preview is the whole card -- no filename/size line, no
-      // button row underneath it. Only an attachment with no local preview (not yet
-      // downloaded, over the image size cap, or an unsupported type) falls back to the
-      // ordinary generic file card below.
-      if(thumbnail!=null)MediaCard.addImageCard(this,card,m,thumbnail,maxBubble);
-      else if(videoPreview)MediaCard.addVideoCard(this,card,m,maxBubble);
-      else{TextView name=label(m.fileName+"  ·  "+formatSize(m.fileSize),15);name.setMaxWidth(maxBubble);name.setTextIsSelectable(true);name.setOnClickListener(v->{if(e.hasAttachment(m))AttachmentFlow.fileAction(this,m);});card.addView(name);LinearLayout fileActions=new LinearLayout(this);boolean available=e.hasAttachment(m);Button save=button(available?"Open":e.downloading(m)?"Pause":e.pendingDestination(m).isEmpty()?"Download":"Resume");fileActions.addView(save);save.setOnClickListener(v->AttachmentFlow.fileAction(this,m));card.addView(fileActions);}
-      TextView progressLine=label("",13);card.addView(progressLine);progressLabels.put(m.id,progressLine);if(!m.text.isEmpty()){TextView caption=label(m.text,17);caption.setMaxWidth(maxBubble);caption.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);caption.setTextIsSelectable(true);card.addView(caption);}}String when=android.text.format.DateFormat.format("MMM d, HH:mm",m.time).toString();if(mine){boolean seen=m.status.startsWith("Seen");String ticks=seen||m.status.startsWith("Delivered")?"✓✓":"✓";String statusText=m.status;long[] progress=m.status.equals("Queued")&&!m.fileName.isEmpty()?transferProgress.get(m.id):null;if(progress!=null&&progress[1]>0)statusText="Sending "+(progress[0]*100/progress[1])+"%";TextView statusLine=label(when+"  ·  "+ticks+" "+statusText,13);statusLine.setTextColor(seen?seenBlue:Color.rgb(112,128,144));card.addView(statusLine);}else{TextView statusLine=label(when,13);statusLine.setTextColor(Color.rgb(112,128,144));card.addView(statusLine);}
-      LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);View spacer=new View(this);
-      if(mine){row.addView(spacer,new LinearLayout.LayoutParams(0,0,1));row.addView(card,new LinearLayout.LayoutParams(-2,-2));}else{row.addView(card,new LinearLayout.LayoutParams(-2,-2));row.addView(spacer,new LinearLayout.LayoutParams(0,0,1));}
-      LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.setMargins(0,dp(5),0,dp(5));feed.addView(row,rowParams);}
-    liveThumbnails.keySet().retainAll(visibleThumbnailKeys);
-    updateProgressLabels(e);
-    if(bottom&&!loadingEarlier)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    heading.setText(group!=null?group.name:peer.name);subheading.setText(group!=null?group.members.length+" members"+(leavingPending?" · Leaving — waiting for members to catch up":""):("Online".equals(host.state)&&peer.online()?"Online":"Offline")+" · "+peer.security());send.setEnabled(!sendBusy&&!leavingPending&&(group!=null||peer.trusted()));send.setAlpha(send.isEnabled()?1f:.4f);if(!sendBusy)refreshSendIcon();composer.setEnabled(!sendBusy&&!leavingPending);if(recordVoice!=null)recordVoice.setEnabled(send.isEnabled()&&recordingDraftId==null);
+    ChatFeed.render(this,e,peer,group);
   }
   // Paper-plane once there's a message or attachment ready to go, thumbs-up otherwise -- called
   // on every composer keystroke and whenever the pending attachment is set or cleared, since
@@ -536,13 +482,14 @@ public class MainActivity extends Activity {
   }
   void updateProgressLabels(PeerEngine e){
     if(selected==null)return;
-    for(PeerEngine.Message m:e.recentMessages(selected,visibleMessageCounts.getOrDefault(selected,10)).items){
+    for(PeerEngine.Message m:e.recentMessages(selected,visibleMessageCounts.getOrDefault(selected,ChatFeed.FIRST_PAGE),skipNewest).items){
       TextView view=progressLabels.get(m.id);if(view==null)continue;
       long[] progress=transferProgress.get(m.id);String note=e.downloadNote(m);
       if(e.downloading(m)){
         String text=progress!=null&&progress[1]>0?"Downloading "+(progress[0]*100/progress[1])+"%":"Downloading…";
         view.setText(note.isEmpty()?text:text+" · "+note);
       }else view.setText(e.hasAttachment(m)?"":note.isEmpty()?"Tap Download to receive this file":note);
+      view.setVisibility(view.length()==0?View.GONE:View.VISIBLE);
     }
   }
   // Guarded by size: decoding an inline thumbnail means fully decrypting the attachment into
@@ -572,7 +519,6 @@ public class MainActivity extends Activity {
     return null;
   }
   static String formatSize(long bytes){return bytes>=1024*1024?String.format(Locale.ROOT,"%.1f MB",bytes/1024.0/1024.0):String.format(Locale.ROOT,"%.1f KB",bytes/1024.0);}
-  static String formatCallDuration(long ms){long s=Math.max(0,ms/1000);return s>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",s/3600,(s%3600)/60,s%60):String.format(Locale.ROOT,"%d:%02d",s/60,s%60);}
   Bitmap inlineBitmap(byte[] bytes){try{BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);if(bounds.outWidth<=0||bounds.outHeight<=0||(long)bounds.outWidth*bounds.outHeight>32000000)return null;bounds.inSampleSize=1;while(bounds.outWidth/bounds.inSampleSize>1000||bounds.outHeight/bounds.inSampleSize>800)bounds.inSampleSize*=2;bounds.inJustDecodeBounds=false;return BitmapFactory.decodeByteArray(bytes,0,bytes.length,bounds);}catch(Exception ignored){return null;}}
   void releaseImages(View view){if(view instanceof ImageView){((ImageView)view).setImageDrawable(null);}else if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)releaseImages(group.getChildAt(i));}}
   void verifyDevice(){PeerEngine e=engine();if(selected==null)return;if(host==null||!"Online".equals(host.state)){Toast.makeText(this,"Go online to verify a device.",Toast.LENGTH_LONG).show();return;}if(e==null)return;PeerEngine.Peer peer=null;for(PeerEngine.Peer p:e.peers())if(p.id.equals(selected))peer=p;if(peer==null)return;final PeerEngine.Peer target=peer;
@@ -632,7 +578,7 @@ public class MainActivity extends Activity {
     CheckBox video=new CheckBox(this);video.setText("Automatically accept video and open my camera");video.setChecked((mask&PeerEngine.TRUSTED_AUTO_ANSWER_VIDEO)!=0);panel.addView(video);
     CheckBox speaker=new CheckBox(this);speaker.setText("Allow this device to control my speaker");speaker.setChecked((mask&PeerEngine.TRUSTED_REMOTE_SPEAKER)!=0);panel.addView(speaker);
     CheckBox camera=new CheckBox(this);camera.setText("Allow this device to control my camera and switch front/rear");camera.setChecked((mask&PeerEngine.TRUSTED_REMOTE_CAMERA)!=0);panel.addView(camera);
-    TextView note=label("Trusted calls can answer in the background or while locked. Starting a new camera session requires this app visible and unlocked; an already prepared camera can continue with the ongoing call notification. Android permission restrictions still apply.",13);note.setTextColor(Color.DKGRAY);panel.addView(note);
+    TextView note=label("Trusted calls can answer in the background or while locked. Starting a new camera session requires this app visible and unlocked; an already prepared camera can continue with the ongoing call notification. Android permission restrictions still apply.",13);note.setTextColor(theme.muted);panel.addView(note);
     new AlertDialog.Builder(this).setTitle("Trusted call access").setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{int next=(voice.isChecked()?PeerEngine.TRUSTED_AUTO_ANSWER_VOICE:0)|(video.isChecked()?PeerEngine.TRUSTED_AUTO_ANSWER_VIDEO:0)|(speaker.isChecked()?PeerEngine.TRUSTED_REMOTE_SPEAKER:0)|(camera.isChecked()?PeerEngine.TRUSTED_REMOTE_CAMERA:0);try{e.setTrustedCallMask(target.id,next);render();Toast.makeText(this,next==0?"Trusted call access is off.":"Trusted call access saved.",Toast.LENGTH_LONG).show();}catch(Exception error){problem(error);}}).show();
   }
 
@@ -674,14 +620,14 @@ public class MainActivity extends Activity {
         callBar.removeAllViews();
         callBarSummary=label("",15);callBarSummary.setTextColor(Color.WHITE);
         callBar.addView(callBarSummary,new LinearLayout.LayoutParams(0,-2,1));
-        Button returnToCall=button("Return");returnToCall.setTextColor(Color.WHITE);
+        Button returnToCall=button("Return");returnToCall.setTextColor(Color.WHITE);returnToCall.setBackground(pillBg(Color.argb(60,255,255,255)));
         returnToCall.setContentDescription("Return to the call with "+name);
         returnToCall.setOnClickListener(v->showCallOverlay());
         callBar.addView(returnToCall);
-        Button endCall=button("End");endCall.setTextColor(Color.WHITE);
+        Button endCall=button("End");endCall.setTextColor(Color.WHITE);endCall.setBackground(pillBg(Color.rgb(211,47,47)));LinearLayout.LayoutParams endParams=new LinearLayout.LayoutParams(-2,-2);endParams.setMargins(dp(8),0,0,0);
         endCall.setContentDescription("End the call with "+name);
         endCall.setOnClickListener(v->runCallAction(ui::hangup,"Could not end the call."));
-        callBar.addView(endCall);
+        callBar.addView(endCall,endParams);
       }
       // Retargeted in place rather than rebuilt. The words change every second while connected --
       // that is the whole point of the bar -- and rebuilding meant removeAllViews plus three new
@@ -711,7 +657,8 @@ public class MainActivity extends Activity {
   void chatMenu(View anchor){if(selected==null)return;PeerEngine e=engine();boolean isPeer=false;PeerEngine.Group group=null;
     if(e!=null){for(PeerEngine.Peer p:e.peers())if(p.id.equals(selected))isPeer=true;for(PeerEngine.Group g:e.groups())if(g.id.equals(selected))group=g;}
     final PeerEngine.Group selectedGroup=group;
-    PopupMenu menu=new PopupMenu(this,anchor);
+    PopupMenu menu=new PopupMenu(this,anchor);final String conversation=selected;
+    menu.getMenu().add("Search");
     // A08: the Call action exists only for a direct contact. Group calls are out of scope, and a
     // self-call is not a thing, so neither can offer it.
     if(isPeer)menu.getMenu().add("Call");
@@ -724,6 +671,7 @@ public class MainActivity extends Activity {
     // tap a control that cannot work. Guarded on selectedGroup, not isGroup, so it also disappears
     // if the group is removed underneath us.
     if(selectedGroup!=null)menu.getMenu().add("Group members");
+    final boolean muted=ConversationPrefs.has(this,ConversationPrefs.MUTED,conversation);menu.getMenu().add(muted?"Turn on notifications":"Mute notifications");
     menu.getMenu().add("Clear conversation");
     if(selectedGroup!=null)menu.getMenu().add("Leave group");
     // Each title is dispatched explicitly. This used to end in `else showMembers()`, so every
@@ -731,6 +679,8 @@ public class MainActivity extends Activity {
     // forgetting to route it, and the wrong dialog opened instead of nothing.
     menu.setOnMenuItemClickListener(item->{String title=item.getTitle().toString();
       if(title.equals("Call"))startCallTo(selected);
+      else if(title.equals("Search"))ChatSearch.show(this);
+      else if(title.equals("Mute notifications")||title.equals("Turn on notifications")){ConversationPrefs.set(this,ConversationPrefs.MUTED,conversation,!muted);Toast.makeText(this,muted?"Notifications are on.":"Muted. Messages still arrive and count as unread.",Toast.LENGTH_SHORT).show();}
       else if(title.equals("Clear conversation"))clearChat();
       else if(title.equals("Verify device"))verifyDevice();
       else if(title.equals("Trusted call access"))trustedCallAccess();
@@ -998,7 +948,7 @@ public class MainActivity extends Activity {
     runCallAction(()->{host.setCallSpeaker(toSpeaker);},"Could not change the audio route.");
   }
 
-  void clearChat(){final PeerEngine e=engine();final String target=selected;if(e==null||target==null)return;new AlertDialog.Builder(this).setTitle("Clear conversation?").setMessage("Remove messages and attachments from this device and cancel pending sends. Other devices keep their copies.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{e.clearConversation(target);drafts.remove(target);if(composer!=null)composer.setText("");AttachmentFlow.clearPendingAttachment(this);lastSignature="";render();}catch(Exception error){problem(error);}}).show();}
+  void clearChat(){final PeerEngine e=engine();final String target=selected;if(e==null||target==null)return;new AlertDialog.Builder(this).setTitle("Clear conversation?").setMessage("Remove messages and attachments from this device and cancel pending sends. Other devices keep their copies.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{try{VoicePlayback.stopActivePlayer(this);e.clearConversation(target);MediaCard.forgetAll(this);drafts.remove(target);replies.remove(target);MessageActions.renderReply(this);leaveHistory();if(composer!=null)composer.setText("");AttachmentFlow.clearPendingAttachment(this);lastSignature="";render();}catch(Exception error){problem(error);}}).show();}
   void confirmDeleteConversation(String id,String name,boolean isGroup){
      PeerEngine e=engine();
     if(isGroup&&e!=null){
@@ -1013,7 +963,7 @@ public class MainActivity extends Activity {
         ?"Leave \""+name+"\"? You'll need a new invitation to rejoin. Other members keep the group and their own copies."
         :"Delete \""+name+"\" entirely? This removes the conversation and its attachments, and revokes verification. Seeing this device again on the network starts from an unverified state. Other devices keep their own copies.")
       .setNegativeButton("Cancel",null)
-       .setPositiveButton(isGroup?"Leave":"Delete",(d,w)->{PeerEngine engine=engine();if(engine==null)return;try{engine.deleteConversation(id);drafts.remove(id);if(id.equals(selected)){selected=null;showPeople();}else{lastSignature="";render();}}catch(Exception error){problem(error);}})
+       .setPositiveButton(isGroup?"Leave":"Delete",(d,w)->{PeerEngine engine=engine();if(engine==null)return;try{engine.deleteConversation(id);MediaCard.forgetAll(this);ConversationPrefs.forget(this,id);drafts.remove(id);replies.remove(id);if(id.equals(selected)){selected=null;showPeople();}else{lastSignature="";render();}}catch(Exception error){problem(error);}})
       .show();
   }
   // Shown instead of the normal leave confirmation when the local user is this group's owner and
@@ -1023,8 +973,10 @@ public class MainActivity extends Activity {
   void showTransferOwnershipPicker(PeerEngine.Group g,ArrayList<String> others){
      PeerEngine e=engine();if(e==null)return;
     String[] names=new String[others.size()];for(int i=0;i<names.length;i++)names[i]=e.displayName(others.get(i));
+    // Not setMessage: the platform drops the item list from a dialog that also has a message.
+    TextView about=label("You're the admin of \""+g.name+"\". Choose who takes over before you leave. You'll leave automatically, in the background, once they and everyone else have caught up.",14);about.setPadding(dp(24),dp(8),dp(24),0);
     new AlertDialog.Builder(this).setTitle("Choose a new admin")
-      .setMessage("You're the admin of \""+g.name+"\". Choose who takes over before you leave. You'll leave automatically, in the background, once they and everyone else have caught up.")
+      .setView(about)
       .setItems(names,(d,which)->{
         String newOwnerId=others.get(which);
         new Thread(()->{try{e.transferOwnership(g.id,newOwnerId);ui.post(this::render);}catch(Exception error){ui.post(()->problem(error));}}).start();
@@ -1036,7 +988,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("Delete app data?")
       .setMessage("Permanently remove every conversation, contact, group and downloaded file on this device. Your profile name and picture are kept. This cannot be undone.")
       .setNegativeButton("Cancel",null)
-       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();thumbnailCache.evictAll();drafts.clear();selected=null;showPeople();}catch(Exception error){problem(error);}})
+       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();MediaCard.forgetAll(this);ConversationPrefs.clear(this);drafts.clear();replies.clear();filterText="";selected=null;showPeople();}catch(Exception error){problem(error);}})
       .show();
   }
   void showMembers(){
@@ -1069,7 +1021,7 @@ public class MainActivity extends Activity {
   }
    void createGroup(){final PeerEngine e=engine();if(e==null)return;final ArrayList<PeerEngine.Peer> peers=new ArrayList<>();for(PeerEngine.Peer p:e.peers())if(p.trusted())peers.add(p);if(peers.size()<2){Toast.makeText(this,"Verify at least two contacts first.",Toast.LENGTH_LONG).show();return;}
     final EditText name=input("Group name",50);final boolean[] checked=new boolean[peers.size()];String[] names=new String[peers.size()];for(int i=0;i<names.length;i++)names[i]=peers.get(i).name+" · "+peers.get(i).id.substring(0,6);
-    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("New group · select 2–15 contacts").setView(name).setMultiChoiceItems(names,checked,(d,which,on)->checked[which]=on).setNegativeButton("Cancel",null).setPositiveButton("Create",null).create();dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{try{ArrayList<String> ids=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])ids.add(peers.get(i).id);String id=e.createGroup(name.getText().toString(),ids);dialog.dismiss();showChat(id);}catch(Exception error){problem(error);}}));dialog.show();
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("New group · select 2–15 contacts").setView(padded(name)).setMultiChoiceItems(names,checked,(d,which,on)->checked[which]=on).setNegativeButton("Cancel",null).setPositiveButton("Create",null).create();dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{try{ArrayList<String> ids=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])ids.add(peers.get(i).id);String id=e.createGroup(name.getText().toString(),ids);dialog.dismiss();showChat(id);}catch(Exception error){problem(error);}}));dialog.show();
   }
   void problem(Exception error){Toast.makeText(this,error.getMessage()==null?"Operation failed":error.getMessage(),Toast.LENGTH_LONG).show();}
    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK){if((request==44||request==48)&&cameraFile!=null)cameraFile.delete();return;}final Uri uri=data==null?null:data.getData();final PeerEngine e=engine();if(e==null){Toast.makeText(this,"Local messages are still loading.",Toast.LENGTH_LONG).show();return;}
@@ -1089,17 +1041,7 @@ public class MainActivity extends Activity {
         ui.post(()->{Toast.makeText(this,"File saved",Toast.LENGTH_SHORT).show();lastSignature="";render();});
       }
       else if((request==41||request==42||request==46)&&target!=null&&uri!=null){
-        String name="attachment";long size=-1;
-        try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){
-          if(cursor!=null&&cursor.moveToFirst()){name=cursor.getString(0);int sizeIndex=cursor.getColumnIndex(OpenableColumns.SIZE);if(sizeIndex>=0&&!cursor.isNull(sizeIndex))size=cursor.getLong(sizeIndex);}
-        }
-        if(name==null)name="attachment";
-        boolean fastMode=request==46;long limit=fastMode?PeerEngine.MAX_FAST_FILE_SIZE:PeerEngine.MAX_FILE_SIZE;
-        if(size>limit)throw new IOException(fastMode?"Fast transfer limit is 1 TiB.":"Files must be 1 GiB or smaller.");
-        if(fastMode){getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);if(size<0){size=0;try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){size+=n;if(size>limit)throw new IOException("File too large");}}}AttachmentFlow.prepareAttachment(this,target,name,uri,size,null,true);}
-        else if(size>=0)AttachmentFlow.prepareAttachment(this,target,name,uri,size,null);
-        else{File tmp=File.createTempFile("attachment-",".tmp",getCacheDir());long count=0;try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(tmp)){if(in==null)throw new IOException("Cannot open attachment");byte[] buffer=new byte[262144];int n;while((n=in.read(buffer))!=-1){count+=n;if(count>limit)throw new IOException("File too large");out.write(buffer,0,n);}}catch(Exception error){tmp.delete();throw error;}AttachmentFlow.prepareAttachment(this,target,name,Uri.fromFile(tmp),count,tmp);}
-
+        AttachmentFlow.preparePicked(this,target,uri,request==46);
       }
       else if((request==44||request==48)&&target!=null&&captured!=null){
         boolean video=request==48;
@@ -1124,9 +1066,9 @@ public class MainActivity extends Activity {
   }
   void showAbout(){new AlertDialog.Builder(this).setTitle("About LAN Messenger").setMessage("LAN Messenger\nVersion "+appVersion()+"\n\nPrivate Windows and Android messaging on a local network. No central server, host laptop, account or Internet relay.").setPositiveButton("Close",null).show();}
    void changeAvatar(){PeerEngine e=engine();if(e==null){Toast.makeText(this,"Local messages are still loading.",Toast.LENGTH_SHORT).show();return;}try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),45);}catch(Exception error){problem(error);}}
-   void profile(){PeerEngine e=engine();if(e==null)return;EditText name=input("Display name",30);name.setText(e.name);new AlertDialog.Builder(this).setTitle("Your profile").setMessage("Device ID: "+e.id.substring(0,8)+"\nYour contacts recognize this device even if its IP changes.\n\n"+e.uploadPolicy.summary()).setView(name).setPositiveButton("Save",(d,w)->{try{e.rename(name.getText().toString());render();}catch(Exception error){Toast.makeText(this,"Could not save your name.",Toast.LENGTH_LONG).show();}}).setNegativeButton("Close",null).show();}
+   void profile(){PeerEngine e=engine();if(e==null)return;EditText name=input("Display name",30);name.setText(e.name);new AlertDialog.Builder(this).setTitle("Your profile").setMessage("Device ID: "+e.id.substring(0,8)+"\nYour contacts recognize this device even if its IP changes.\n\n"+e.uploadPolicy.summary()).setView(padded(name)).setPositiveButton("Save",(d,w)->{try{e.rename(name.getText().toString());render();}catch(Exception error){Toast.makeText(this,"Could not save your name.",Toast.LENGTH_LONG).show();}}).setNegativeButton("Close",null).show();}
    void addAddress(){PeerEngine e=engine();if(e==null||host==null||!"Online".equals(host.state)){Toast.makeText(this,"Go online to find a device.",Toast.LENGTH_SHORT).show();return;}EditText address=input("192.168.1.20",60);address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);StringBuilder ips=new StringBuilder();try{Enumeration<NetworkInterface> all=NetworkInterface.getNetworkInterfaces();while(all.hasMoreElements()){Enumeration<InetAddress> addresses=all.nextElement().getInetAddresses();while(addresses.hasMoreElements()){InetAddress a=addresses.nextElement();if(a instanceof Inet4Address&&!a.isLoopbackAddress())ips.append(a.getHostAddress()).append("  ");}}}catch(Exception ignored){}
-    new AlertDialog.Builder(this).setTitle("Add a device").setMessage("Your IP: "+ips+"\nEnter the other device's IP. It must be running LAN Messenger.").setView(address).setPositiveButton("Find device",(d,w)->{String value=address.getText().toString();new Thread(()->{try{e.addAddress(value);ui.post(()->{lastSignature="";render();});}catch(Exception error){ui.post(()->Toast.makeText(this,"Device not reachable. Check Wi-Fi, IP and firewall.",Toast.LENGTH_LONG).show());}}).start();}).setNegativeButton("Cancel",null).show();
+    new AlertDialog.Builder(this).setTitle("Add a device").setMessage("Your IP: "+ips+"\nEnter the other device's IP. It must be running LAN Messenger.").setView(padded(address)).setPositiveButton("Find device",(d,w)->{String value=address.getText().toString();new Thread(()->{try{e.addAddress(value);ui.post(()->{lastSignature="";render();});}catch(Exception error){ui.post(()->Toast.makeText(this,"Device not reachable. Check Wi-Fi, IP and firewall.",Toast.LENGTH_LONG).show());}}).start();}).setNegativeButton("Cancel",null).show();
   }
   // Back closes an open side menu first; then toggles a live call screen between full and minimised
   // rather than taking it away, so a running call is always visible somewhere and Back can never be
@@ -1137,7 +1079,7 @@ public class MainActivity extends Activity {
       if(live.hasActive()){CallView.backWhileLive(this);}
       else{CallView.dismiss(this,live);}
       renderCallBar();lastSignature="";render();return;}
-    if(selected!=null)showPeople();else super.onBackPressed();}
+    if(selected!=null)showPeople();else if(!filterText.isEmpty()){filterText="";showPeople();}else super.onBackPressed();}
   @Override protected void onResume(){super.onResume();active=true;watchEngineRendering();if(host!=null)host.callActivityVisible(true);bindCalls();finishVideoMicrophone();finishAttachmentCamera();finishCallCameraPermission();handlePendingCallAccept();render();ui.removeCallbacks(tick);ui.post(tick);}
 
   /** Act on a notification tap that asked to return to a call.  The call ID is revalidated, so a

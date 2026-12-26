@@ -77,7 +77,9 @@ final class TransferManager {
   static boolean isVoiceCandidate(PeerEngine.Message m){return VoiceMarker.tryParse(m.fileName)!=null;}
   static boolean downloading(PeerEngine e,PeerEngine.Message m){return e.downloads.containsKey(m.from+"/"+m.id);}
   static void cancelDownload(PeerEngine e,PeerEngine.Message m){String key=m.from+"/"+m.id;e.downloads.computeIfPresent(key,(k,value)->false);Socket socket=e.downloadSockets.get(key);if(socket!=null)try{socket.close();}catch(IOException ignored){}}
-  static void deleteTransfer(PeerEngine e,PeerEngine.Message m){cancelDownload(e,m);e.downloadNotes.remove(m.from+"/"+m.id);try{DownloadDestination.forget(e,m);AttachmentStore.attachmentPath(e,m).delete();new File(AttachmentStore.attachmentPath(e,m)+".resume").delete();sourcePath(e,m).delete();deleteParts(e,m);}catch(Exception ignored){}}
+  static void deleteTransfer(PeerEngine e,PeerEngine.Message m){cancelDownload(e,m);discardPrivate(e,m);}
+  // Everything this app stored for an attachment. A file the user chose to save is never touched.
+  static void discardPrivate(PeerEngine e,PeerEngine.Message m){e.downloadNotes.remove(m.from+"/"+m.id);try{DownloadDestination.forget(e,m);AttachmentStore.attachmentPath(e,m).delete();new File(AttachmentStore.attachmentPath(e,m)+".resume").delete();sourcePath(e,m).delete();deleteParts(e,m);}catch(Exception ignored){}}
   static void deleteParts(PeerEngine e,PeerEngine.Message m)throws IOException{File dir=partsPath(e,m);File[] children=dir.listFiles();if(children!=null)for(File child:children)child.delete();dir.delete();}
   static String hashStream(InputStream in)throws IOException{try{MessageDigest hash=MessageDigest.getInstance("SHA-256");byte[] b=new byte[256*1024];int n;while((n=in.read(b))!=-1)hash.update(b,0,n);return PeerEngine.hex(hash.digest());}catch(java.security.GeneralSecurityException ex){throw new IOException(ex);}}
   static void queueFastFile(PeerEngine e,String conversation,String caption,String reference,long size,String name)throws IOException{
@@ -195,6 +197,7 @@ final class TransferManager {
       try(FileOutputStream out=new FileOutputStream(new File(partsPath(e,m),"complete"))){out.write(hash.getBytes(StandardCharsets.US_ASCII));}
       e.notifyChanged();
     }catch(IOException failure){downloadNote(e,m,String.valueOf(failure.getMessage()));throw failure;}
-    finally{e.downloads.remove(key);e.downloadSockets.remove(key);e.lastReportedPercent.remove(m.id);e.workerSession.remove();e.notifyChanged();}
+    // A message deleted while its file was arriving must not leave the partial file behind.
+    finally{if(!retained(e,m))discardPrivate(e,m);e.downloads.remove(key);e.downloadSockets.remove(key);e.lastReportedPercent.remove(m.id);e.workerSession.remove();e.notifyChanged();}
   }
 }

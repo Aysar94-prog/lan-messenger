@@ -32,6 +32,7 @@ final class MediaCard {
     ImageView image = thumbnailView(activity, thumbnail, maxBubble);
     image.setContentDescription("Open " + m.fileName);
     image.setOnClickListener(v -> AttachmentFlow.previewImage(activity, m));
+    MessageActions.attach(activity, image, m);
     card.addView(image);
   }
 
@@ -93,6 +94,8 @@ final class MediaCard {
     GestureDetector detector = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
       @Override public boolean onSingleTapConfirmed(MotionEvent ev) { toggleInline(activity, holder, playDisc, finalImage, m, maxBubble, finalHeight, state, timeLabel, seekBar); return true; }
       @Override public boolean onDoubleTap(MotionEvent ev) { AttachmentFlow.previewVideo(activity, m); return true; }
+      // The touch listener below consumes every touch, so the ordinary long-click never fires here.
+      @Override public void onLongPress(MotionEvent ev) { holder.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); MessageActions.menu(activity, holder, m); }
     });
     holder.setOnTouchListener((v, ev) -> { detector.onTouchEvent(ev); return true; });
   }
@@ -127,7 +130,7 @@ final class MediaCard {
     image.setAdjustViewBounds(false);
     int height = Math.max(activity.dp(150), Math.min(activity.dp(320), (int) ((long) maxBubble * thumbnail.getHeight() / Math.max(1, thumbnail.getWidth()))));
     image.setLayoutParams(new LinearLayout.LayoutParams(maxBubble, height));
-    image.setBackground(activity.bg(Color.rgb(232, 236, 243)));
+    image.setBackground(activity.bg(activity.theme.media));
     image.setClipToOutline(true);
     return image;
   }
@@ -174,12 +177,23 @@ final class MediaCard {
   // wait for no reason. Named by message id + a hash fragment so a stale file from a different
   // message with the same id (not expected, but cheap to guard) is never reused.
   static File decryptedVideoFile(MainActivity activity, PeerEngine e, PeerEngine.Message m) throws IOException {
-    File file = new File(activity.getCacheDir(), "video-" + m.id + "-" + Math.abs(m.fileHash.hashCode()) + ".tmp");
+    File file = decryptedName(activity, m);
     if (file.exists() && file.length() > 0) return file;
     File tmp = File.createTempFile("video-", ".part", activity.getCacheDir());
     try (OutputStream out = new FileOutputStream(tmp)) { e.readAttachmentStream(m, out, null); }
     if (!tmp.renameTo(file)) { tmp.delete(); if (!file.exists()) throw new IOException("Cannot prepare video"); }
     return file;
+  }
+
+  private static File decryptedName(MainActivity activity, PeerEngine.Message m) { return new File(activity.getCacheDir(), "video-" + m.id + "-" + Math.abs(m.fileHash.hashCode()) + ".tmp"); }
+
+  // A deleted message must not live on as a readable copy in the cache.
+  static void forgetFiles(MainActivity activity, PeerEngine.Message m) { if (PeerEngine.isVideoAttachment(m)) decryptedName(activity, m).delete(); }
+  static void forgetThumbnails(MainActivity activity, PeerEngine.Message m) { String key = m.from + "/" + m.id + "/" + m.fileHash; activity.thumbnailCache.remove(key); activity.thumbnailCache.remove("video-thumb/" + key); activity.liveThumbnails.remove(key); }
+  /** After clearing or deleting a whole conversation. Anything still in use is made again on demand. */
+  static void forgetAll(MainActivity activity) {
+    activity.thumbnailCache.evictAll();
+    new Thread(() -> { File[] cached = activity.getCacheDir().listFiles((dir, name) -> name.startsWith("video-")); if (cached != null) for (File file : cached) file.delete(); }, "lan-cache-clean").start();
   }
 
   private static void toggleInline(MainActivity activity, FrameLayout holder, View playDisc, ImageView image, PeerEngine.Message m, int maxBubble, int height, InlineVideo state, TextView timeLabel, SeekBar seekBar) {

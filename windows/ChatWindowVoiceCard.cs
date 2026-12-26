@@ -43,51 +43,44 @@ sealed partial class ChatWindow
         var row=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Margin=new Padding(0,4,0,4)};
         switch(state){
             case VoiceCardState.Candidate:
-                var candidateLabel=MessageLabel("Voice message",11,Ink,width-140,true);candidateLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(candidateLabel);
-                var retryBtn=new Button{Text="Retrieve",AutoSize=true,AccessibleName="Retrieve this voice message"};retryBtn.Click+=(_,_)=>_=engine.DownloadAttachmentAsync(message);row.Controls.Add(retryBtn);
+                var candidateLabel=MessageLabel("Voice message",11,Theme.Ink,width-S(140),true);candidateLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(candidateLabel);
+                var retryBtn=new RoundButton{Text="Retrieve",AutoSize=true,Primary=true,Margin=new Padding(S(10),0,0,0),AccessibleName="Retrieve this voice message"};retryBtn.Click+=(_,_)=>_=engine.DownloadAttachmentAsync(message);row.Controls.Add(retryBtn);
                 break;
             case VoiceCardState.Fetching:
                 var pct=transferProgress.TryGetValue(message.Id,out var p)&&p.total>0?$" {p.done*100/p.total}%":"";
-                var fetchingLabel=MessageLabel("Voice message · Retrieving…"+pct,11,Ink,width-24);fetchingLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(fetchingLabel);
+                var fetchingLabel=MessageLabel("Voice message · Retrieving…"+pct,11,Theme.Ink,width-24);fetchingLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(fetchingLabel);
                 break;
             case VoiceCardState.Playable:
                 var duration=validation?.Info!.DurationMs??0;
                 var playKey="msg:"+message.From+"/"+message.Id;
-                row.FlowDirection=FlowDirection.TopDown;
-                var controlsRow=new FlowLayoutPanel{FlowDirection=FlowDirection.LeftToRight,WrapContents=false,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink};
-                var durationLabel=MessageLabel(VoicePlaybackText(playKey,duration,""),11,Ink,width-220,true);
+                var track=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,Margin=new Padding(S(8),0,0,0)};
+                var durationLabel=MessageLabel(VoicePlaybackText(playKey,duration,""),9,Theme.Muted,width-S(90));
                 durationLabel.AccessibleRole=AccessibleRole.StatusBar;durationLabel.AccessibleName=durationLabel.Text;
-                controlsRow.Controls.Add(durationLabel);
                 // After a clip finishes, activePlayer.Playing reads false (VoicePlayer clears it
                 // the moment the last buffer completes), so this always re-settles on the Play
                 // icon rather than staying stuck on Pause — both here and in Refresh() below.
-                var playBtn=new Button{Text=activePlayerKey==playKey&&activePlayer!.Playing?PauseIcon:PlayIcon,AutoSize=true,AccessibleName="Play or pause this voice message"};
+                var playBtn=new RoundButton{Round=true,Primary=true,GlyphSize=12,Size=new Size(S(40),S(40)),Margin=Padding.Empty,AccessibleName="Play or pause this voice message"};
                 var seekBar=BuildSeekBar(playKey);
                 void Refresh(){
                     if(durationLabel.IsDisposed||playBtn.IsDisposed)return;
                     durationLabel.Text=VoicePlaybackText(playKey,duration,"");durationLabel.AccessibleName=durationLabel.Text;
-                    playBtn.Text=activePlayerKey==playKey&&activePlayer!=null&&activePlayer.Playing?PauseIcon:PlayIcon;
+                    ShowPlaying(playBtn,playKey);
                     UpdateSeekBar(playKey,seekBar,duration);
                 }
-                playBtn.Click+=(_,_)=>TogglePlayback(playKey,()=>LoadVoiceContent(engine.ReadAttachment(message)),Refresh);controlsRow.Controls.Add(playBtn);
-                var saveBtn=new Button{Text="Save",AutoSize=true,AccessibleName="Save this voice message to a file"};saveBtn.Click+=(_,_)=>SaveAttachment(message);controlsRow.Controls.Add(saveBtn);
-                row.Controls.Add(controlsRow);
-                row.Controls.Add(seekBar);
+                playBtn.Click+=(_,_)=>TogglePlayback(playKey,()=>LoadVoiceContent(engine.ReadAttachment(message)),Refresh);row.Controls.Add(playBtn);
+                track.Controls.Add(seekBar);track.Controls.Add(durationLabel);row.Controls.Add(track);
                 Refresh();
                 break;
             case VoiceCardState.Invalid:
                 // Falls back to the ordinary attachment treatment, backed by whatever copy is
                 // already retrieved — never a second fetch attempt for this reason alone.
-                var fileLabel=MessageLabel($"{message.FileName}  ·  {FormatSize(message.FileSize)}",10,Ink,width-24);fileLabel.Cursor=Cursors.Hand;fileLabel.Click+=async(_,_)=>await FileAction(message);row.Controls.Add(fileLabel);
-                var available=engine.HasAttachment(message);var openBtn=new Button{Text=available?"Open":engine.Downloading(message)?"Pause":engine.PendingDestination(message).Length>0?"Resume":"Download",AutoSize=true};
-                openBtn.AccessibleName=openBtn.Text+" attachment";
-                openBtn.Click+=async(_,_)=>await FileAction(message);row.Controls.Add(openBtn);
+                var fileLabel=MessageLabel($"{message.FileName}  ·  {FormatSize(message.FileSize)}",10,Theme.Ink,width-24);fileLabel.Cursor=Cursors.Hand;fileLabel.Click+=async(_,_)=>await FileAction(message);row.Controls.Add(fileLabel);
+                row.Controls.Add(FileButton(message));
                 break;
             case VoiceCardState.Unavailable:
-                var unavailableLabel=MessageLabel("Voice message · No longer available",11,Color.SlateGray,width-24);unavailableLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(unavailableLabel);
+                var unavailableLabel=MessageLabel("Voice message · No longer available",11,Theme.Muted,width-24);unavailableLabel.AccessibleRole=AccessibleRole.StatusBar;row.Controls.Add(unavailableLabel);
                 break;
         }
-        StyleButtons(row);
         card.Controls.Add(row);
         return true;
     }
