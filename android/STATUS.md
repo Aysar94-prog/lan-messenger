@@ -12,13 +12,13 @@ Linux compile 0/0; every file of the Windows ZIP against its checksum; APK signe
 Skipped: one Windows UI step, because the user's own app held port 43872. The packaged LanMessenger.exe itself was
 not started, because it would have raised the user's running app instead.
 Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
-Found, not fixed (also in 3.3.1): changing the width of the Windows app's window sends the open chat to the top of
+Found, fixed after this release (also in 3.3.1): changing the width of the Windows app's window sends the open chat to the top of
 its loaded messages. Reproduced in the gallery: ScrollToEnd, form.Size=MinimumSize, AtEnd is false, scroll 0.
 Not installed anywhere and not pushed. The user's running app and its data were not touched.
 Outputs: ../outputs/new/LAN-Messenger-3.3.2. 3.2 is in ../outputs/old. 3.3.1 is still in ../outputs/new because the
 user is running the app from that folder: move it to ../outputs/old once closed.
 Evidence: ../outputs/.build/suites-3.3.2 and ui-tools-3.3.2.
-Next: the user tries 3.3.2, decides on the width fix, and says when to push.
+Next: the user tries 3.3.2 and says when to push.
 Commands: as for 3.3 below, with LANMSG_OLD_CSHARP=../outputs/.build/suites-3.3.1/csharp/CsharpHarness.dll and
 LANMSG_OLD_JAVA=../outputs/.build/suites-3.3.1/java. The APK is written to ../outputs/.build/android-release.
 2026-12-26 18:15 +02:00 Claude — THE FIVE LOW REVIEW FINDINGS FIXED IN SOURCE, NOT RELEASED.

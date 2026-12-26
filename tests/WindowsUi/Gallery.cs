@@ -86,7 +86,7 @@ static class Gallery
     Check((int)type.GetProperty("NotificationCount")!.GetValue(form)! ==notices&&engine.ConversationSummaries()[ahmad.Id].Unread==2,"muted conversation counts but does not notify");
     Get<TextBox>("contactFilter").Text="احمد";Check(contacts.Items.Count==1&&Prop(contacts.Items[0]!,"Id")==ahmad.Id,"filter ignores hamza");Get<TextBox>("contactFilter").Clear();Check(contacts.Items.Count==3,"filter clears");
     // Search and jump past the loaded page.
-    long older=old-86400000L*3;lock(gate)store.InsertRange(0,Enumerable.Range(0,120).Select(i=>new PeerEngine.Message(Guid.NewGuid().ToString(),i%3==0?engine.Id:sara.Id,i%3==0?sara.Id:engine.Id,i==20?"The needle is here":"Earlier note "+i,older+i*60000L,"Seen")));
+    long older=old-86400000L*3;lock(gate)store.InsertRange(0,Enumerable.Range(0,120).Select(i=>new PeerEngine.Message(Guid.NewGuid().ToString(),i%3==0?engine.Id:sara.Id,i%3==0?sara.Id:engine.Id,i==20?"The needle is here":"Earlier note "+i+(i%10==7?" with enough words to need more lines in a narrow window than in a wide one, so that its height changes":""),older+i*60000L,"Seen")));
     typeof(PeerEngine).GetMethod("InvalidateMessagePages",Any)!.Invoke(engine,null);
     Call("OpenSearch");Get<TextBox>("searchBox").Text="NEEDLE";await Until(()=>Get<Label>("searchCount").Text=="1 of 1","search finds the old message");
     var hit=All(feed).First(c=>c.Text=="The needle is here").Parent!;Check(hit.Top>=0&&hit.Bottom<=feed.ClientSize.Height,"search scrolls to the message");Check(Get<Control>("jumpLatest").Visible,"jump-to-latest is offered");Shot("search-light");
@@ -101,6 +101,15 @@ static class Gallery
     Check(composer.Text=="unsent draft"&&(bool)type.GetProperty("AtEnd",Any)!.GetValue(form)!,"theme switch keeps draft and position");
     var stale=All(form).Where(c=>c.Visible&&c is Label or TextBox or ListBox&&Contrast(c.ForeColor,c.BackColor)<4).ToArray();Check(stale.Length==0,"readable colours in the dark theme: "+string.Join(", ",stale.Select(c=>c.GetType().Name+" '"+c.Text+"'")));
     Shot("chat-dark");Check(File.ReadAllText(Path.Combine(root,"ui-preferences.txt")).Contains("theme\tDark"),"theme choice is saved");
+    // Changing the width rebuilds the rows. The end stays the end, and a reader further up keeps the same message in view.
+    var wide=form.Size;bool End()=>(bool)type.GetProperty("AtEnd",Any)!.GetValue(form)!;
+    (string Text,int Top) First(){var row=feed.Controls.Cast<Control>().First(c=>c.GetType().Name=="MessageBubble"&&c.Bottom>0);return (All(row).OfType<Label>().First(l=>l.Text.StartsWith("Earlier note")||l.Text.StartsWith("The needle")).Text,row.Top);}
+    foreach(var size in new[]{form.MinimumSize,wide,new Size(900,700),wide}){form.Size=size;await Task.Delay(150);Check(End()&&!Get<Control>("jumpLatest").Visible,$"at {size.Width} wide the end of the chat stays in view");}
+    feed.AutoScrollPosition=new(0,feed.DisplayRectangle.Height/3);Call("UpdateJump");var reading=First();Check(!End()&&reading.Top<=0,"reading further up, at "+reading);
+    foreach(var size in new[]{form.MinimumSize,wide,new Size(900,700),wide}){form.Size=size;await Task.Delay(150);Check(First()==reading&&!End(),$"at {size.Width} wide the same message stays on top, saw {First()} for {reading}");}
+    for(int width=wide.Width;width>=form.MinimumSize.Width;width-=40)form.Width=width;form.Size=wide;await Task.Delay(150);Check(First()==reading,"nor does dragging the edge move it, saw "+First());
+    lock(gate)store.Add(new(Guid.NewGuid().ToString(),sara.Id,engine.Id,"Arrives while reading",PeerEngine.Now,"Seen"));typeof(PeerEngine).GetMethod("InvalidateMessagePages",Any)!.Invoke(engine,null);Call("Render");Check(First()==reading,"a new message does not move a reader further up, saw "+First());
+    Call("ScrollToEnd");Check(End(),"and the end can be reached again");
     // Paste an image, then discard it: the temporary file goes too.
     using(var picture=new Bitmap(300,200)){using(var g=Graphics.FromImage(picture))g.Clear(Color.Teal);Call("StagePastedImage",picture);}
     var pasted=Get<string>("pendingAttachmentPath");Check(File.Exists(pasted),"pasted image staged");Call("StartReply",notes);composer.Text="line one\r\nline two\r\nline three";Shot("composer-dark");

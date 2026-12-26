@@ -6,6 +6,9 @@ sealed partial class ChatWindow
     readonly Dictionary<string,Control> separators=[];
     Control? rowSpacer;
     bool newBelow;
+    // A change of width rebuilds the rows before Windows Forms has placed them, so the reader's place is
+    // kept here until SettleFeed can return to it.
+    bool rebuilt;(string? Key,int Offset) heldAnchor;
 
     void Render()
     {
@@ -63,7 +66,9 @@ sealed partial class ChatWindow
         if(lastFeed==signatureFeed)return;
         lastFeed=signatureFeed;
         bool sameChat=feedConversation==selected,reset=!sameChat||feedWidth!=feed.Width;
-        bool bottom=!sameChat||AtEnd;var anchor=FindTopAnchor();
+        if(!sameChat)rebuilt=false;
+        // After a change of width the feed already has its new size, so what counts is where it was before.
+        bool bottom=!sameChat||(reset?heldAtEnd:AtEnd);var anchor=rebuilt?heldAnchor:FindTopAnchor();
         feed.SuspendLayout();
         // Empty-chat hints are not message cards, so remove the previous one
         // before a rebuild or chat switch instead of accumulating labels.
@@ -117,6 +122,7 @@ sealed partial class ChatWindow
         else if(bottom)feed.AutoScrollPosition=new Point(0,feed.VerticalScroll.Maximum);
         else RestoreAnchor(anchor);
         feed.Invalidate(true);UpdateJump();
+        if(sameChat&&reset&&IsHandleCreated){rebuilt=true;heldAtEnd=bottom;heldAnchor=anchor;BeginInvoke(new Action(SettleFeed));}
         var chosen=(files.SelectedItem as FileItem)?.Message.Id;files.Items.Clear();foreach(var m in items.Where(m=>m.FileName.Length>0))files.Items.Add(new FileItem(m));
         if(files.Items.Count>0)files.SelectedIndex=Math.Max(0,Enumerable.Range(0,files.Items.Count).FirstOrDefault(i=>((FileItem)files.Items[i]!).Message.Id==chosen));
         saveFile.Enabled=files.Items.Count>0;
@@ -125,8 +131,9 @@ sealed partial class ChatWindow
     // when that layout is over, or a sideways scroll bar stays behind.
     void SettleFeed()
     {
-        if(IsDisposed||!feed.HorizontalScroll.Visible)return;
-        bool end=heldAtEnd;feed.PerformLayout();if(end)ScrollToEnd();
+        if(IsDisposed||!rebuilt&&!feed.HorizontalScroll.Visible)return;
+        bool end=heldAtEnd,back=rebuilt;rebuilt=false;feed.PerformLayout();
+        if(end)ScrollToEnd();else if(back){RestoreAnchor(heldAnchor);feed.Invalidate(true);UpdateJump();}
     }
     // Drops every control of the open feed; the next render builds it again.
     void ResetFeed()
@@ -179,13 +186,13 @@ sealed partial class ChatWindow
             lastFeed="";Render();
         }finally{loadingOlder=false;}
     }
+    // The first message in view and its distance from the top edge. Positions of rows move with the scrolling.
     (string? Key,int Offset) FindTopAnchor()
     {
-        int s=Math.Max(0,-feed.AutoScrollPosition.Y);
         foreach(Control c in feed.Controls){
-            if(c.Top+c.Height<=s)continue;
+            if(c.Bottom<=0)continue;
             string? key=c is FlowLayoutPanel?cards.FirstOrDefault(kv=>kv.Value.card==c).Key:null;
-            if(key!=null)return(key,c.Top-s);
+            if(key!=null)return(key,c.Top);
         }
         return(null,0);
     }
@@ -193,7 +200,7 @@ sealed partial class ChatWindow
     {
         if(anchor.Key==null)return;
         if(!cards.TryGetValue(anchor.Key,out var entry)||entry.card.Parent==null)return;
-        feed.AutoScrollPosition=new Point(0,Math.Max(0,entry.card.Top-anchor.Offset));
+        feed.AutoScrollPosition=new Point(0,Math.Max(0,entry.card.Top-feed.AutoScrollPosition.Y-anchor.Offset));
     }
     static long TimestampMs()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public long ThumbnailCacheBytes=>thumbnails.Bytes;

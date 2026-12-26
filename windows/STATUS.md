@@ -1,3 +1,13 @@
+2026-12-26 +02:00 Claude — WINDOWS CHAT KEEPS ITS PLACE WHEN THE WINDOW WIDTH CHANGES. IN SOURCE, NOT RELEASED.
+Implemented in windows/ChatWindowRender.cs: a chat at its end stays at the end, and a reader further up keeps the
+same message on top. Before, the place was read after the change of size, the first message in view was computed
+wrongly, and the scroll was set before the rebuilt rows had their positions; SettleFeed now restores it afterwards.
+Version numbers are still 3.3.2 and no package was built, so ../outputs/new/LAN-Messenger-3.3.2 does not have it.
+Verified: gallery 127, with new checks for the end, for reading further up, for dragging the edge and for a message
+arriving meanwhile; Windows UI full test; folder window checks 20. On the 3.3.2 assembly the gallery stops at the
+first new check, as it should. Skipped: one Windows UI step, because the user's own app held port 43872.
+Not run: the engine suites, Android and Linux, which this change does not touch; not tried by hand.
+Not pushed. Evidence: ../outputs/.build/width-jump. Next: a release with this fix, and the push, when requested.
 2026-12-26 +02:00 Claude — RELEASE 3.3.2 WINDOWS AND ANDROID: WINDOWS FILE DIALOGS, PREVIEW CARD.
 Implemented, chosen by the user: File and Fast file ask "File…" or "Folder…" and open the Windows dialog for it
 (ChatWindowAttachments.cs: BuildAttachMenu, ChooseAttachment); the app's own picker, AttachmentPicker.cs, is
@@ -12,13 +22,13 @@ Linux compile 0/0; every file of the Windows ZIP against its checksum; APK signe
 Skipped: one Windows UI step, because the user's own app held port 43872. The packaged LanMessenger.exe itself was
 not started, because it would have raised the user's running app instead.
 Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
-Found, not fixed (also in 3.3.1): changing the width of the Windows app's window sends the open chat to the top of
+Found, fixed after this release (also in 3.3.1): changing the width of the Windows app's window sends the open chat to the top of
 its loaded messages. Reproduced in the gallery: ScrollToEnd, form.Size=MinimumSize, AtEnd is false, scroll 0.
 Not installed anywhere and not pushed. The user's running app and its data were not touched.
 Outputs: ../outputs/new/LAN-Messenger-3.3.2. 3.2 is in ../outputs/old. 3.3.1 is still in ../outputs/new because the
 user is running the app from that folder: move it to ../outputs/old once closed.
 Evidence: ../outputs/.build/suites-3.3.2 and ui-tools-3.3.2.
-Next: the user tries 3.3.2, decides on the width fix, and says when to push.
+Next: the user tries 3.3.2 and says when to push.
 Commands: as for 3.3 below, with LANMSG_OLD_CSHARP=../outputs/.build/suites-3.3.1/csharp/CsharpHarness.dll and
 LANMSG_OLD_JAVA=../outputs/.build/suites-3.3.1/java. The APK is written to ../outputs/.build/android-release.
 2026-12-26 18:15 +02:00 Claude — THE FIVE LOW REVIEW FINDINGS FIXED IN SOURCE, NOT RELEASED.
