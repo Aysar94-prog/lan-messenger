@@ -1,3 +1,21 @@
+2026-11-06 Asia/Hebron — LINUX 3.1.0 BUILD1 IMPLEMENTED, INSTALLED AND TESTED.
+Native Avalonia Linux desktop, direct reuse of current C# engine, Linux Secret Service
+AES-GCM protection, Pulse audio, consent-gated FFmpeg VP8, self-contained runtime9.0.22.
+Physical target: Linux Mint22.3 XFCE/X11 x64 mini at192.168.50.104. .deb installed,
+menu launch/uninstall/reinstall/profile retention verified; installed app left open.
+Exact release self-test38 PASS; Windows/Mint peer16 PASS (bidirectional text/ordinary
+files through temporary SSH forwards because Windows inbound test firewall blocks;
+direct Mint Fast->Windows8MiB hash and audio media connected). Real Linux UI safety-code
+verification/Unicode receive+send, Enter-send fix, recording3s, Offline/restart/lock PASS.
+Existing voice38 PASS/30 SKIP, scheduler4, reconciliation2, call/video359 PASS. Installed
+package10 checks PASS. SubnetDesk still available; no firewall policy changed.
+No physical camera; real camera/video, acoustic quality and Android/Linux acceptance
+remain pending. Front/rear camera selection and remote speaker routing are unsupported.
+See linux/STATUS.md for full feature comparison/acceptance limits and artifact hashes.
+Release ../outputs/new/LAN-Messenger-Linux-3.1.0-build1/. Windows/Android application
+source, wire/store formats, branch/remotes unchanged. Source publication is recorded in Git history. Older entries below
+describe their own platforms and do not imply Linux parity or new Linux device acceptance.
+
 2026-10-21 18:04 +03:00 Codex — RELEASE3.1 BOTH COMPLETE, local packages ready.
 Windows3.1 self-contained x64 ZIP64,900,706 bytes; Android3.1/code108 universal APK23,192,648 bytes, original signer confirmed. Source snapshot186,333,057 bytes. Outputs: ../outputs/LanMessenger-3.1-Windows.zip, LanMessenger-3.1.apk, LanMessenger-3.1-Source.zip, RELEASE-NOTES-3.1.md and SHA256SUMS-3.1.txt.
 Builds and release gates PASS: Windows exact final assembly UI exit0, summary/storage and published folder2/2; folder suite44/44; Android source/API/80000 scheduling; metadata/signatures/all4ABIs; bundled runtime/native inventory; every ZIP entry hash/CRC and source private/build exclusions. Package verification windows288/source454 entries, status passed. One existing Windows CS1998 warning.

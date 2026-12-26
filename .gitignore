@@ -1,5 +1,7 @@
 windows/bin/
 windows/obj/
+linux/bin/
+linux/obj/
 windows-dist*/
 tests/**/bin/
 tests/**/obj/

@@ -1,4 +1,9 @@
-# LAN Messenger — Android 3.1 / Windows 3.1
+# LAN Messenger — Android 3.1 / Windows 3.1 / Linux 3.1.0
+
+Linux Mint now has a native Linux x64 client, packaged as a self-contained `.deb`
+and portable archive. Linux 3.1.0 was installed and tested on a physical Linux Mint
+22.3 XFCE mini PC. See [Linux setup](linux/README.md) and [Linux verification/status](linux/STATUS.md)
+for supported features, exact test evidence and camera/interop acceptance limits.
 
 Current local releases are **Android 3.1** (versionCode 108) and **Windows 3.1** (self-contained x64 portable). Both include the completed performance improvements. Packages, release notes and SHA256SUMS-3.1.txt are in sibling outputs. See RELEASE-NOTES-3.1.md and PROJECT_STATUS.md for verification and acceptance limits.
 
