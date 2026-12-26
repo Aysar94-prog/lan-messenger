@@ -10,8 +10,7 @@ Not run: second Windows computer, physical phone, real call/camera, Android and 
 Pushed to main on 2026-12-26 up to 818df75, at the user's request. Not installed; the user's running app and its data
 were not touched.
 Outputs: ../outputs/new/LAN-Messenger-3.3.3, with the unchanged LanMessenger-3.3.2.apk beside the Windows package.
-3.3.2 is in ../outputs/old. 3.3.1 is still in ../outputs/new because the user is running the app from that folder:
-move it to ../outputs/old once closed.
+3.3.1 and 3.3.2 are in ../outputs/old. The user runs 3.3.3 from ../outputs/new since 2026-12-26 20:06.
 Evidence: ../outputs/.build/suites-3.3.3 (Java engine classes in suites-3.3.2/java).
 Next: the user tries 3.3.3.
 Commands: as for 3.3 below, with LANMSG_OLD_CSHARP=../outputs/.build/suites-3.3.2/csharp/CsharpHarness.dll and
