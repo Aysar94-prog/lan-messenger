@@ -3,12 +3,14 @@ Implemented: a list of every message somebody has not received (who, why; take b
 delete all) in windows/WaitingMessages.cs, ChatWindowWaiting.cs and android WaitingMessages.java,
 WaitingUi.java. One message the other side refuses no longer holds back later messages to that contact,
 one-to-one ones included; refused ones go last and take turns, one refusal per group in each pass.
-Honest delete wording for groups. Voice sends clear only their own words. Android goes to the
-end of a chat at once instead of gliding, so one ending in a picture opens at its end. LM4, LMSTORE4, verification rules and key unchanged.
+Honest delete wording for groups. Voice sends clear only their own words. Android goes to the end of
+a chat at once instead of gliding, so one ending in a picture opens at its end. LM4, LMSTORE4,
+verification rules and key unchanged.
 Reviewed three times with Codex (Astra); its open findings about 3.2 are in REVIEW-3.2-FINDINGS.md and
 wait for the user's choice. Do not fix them before that.
 Verified on the final code: 20 two-engine suites, 3.2 against 3.3 included; message tools 97 (C#) and
-112 (Java); handshake security 11; delivery pacing 28; summaries; Windows UI full test, and gallery 70,
+112 (Java); handshake security 11; delivery pacing 28; summaries; 3.3 APK installed over 3.2 on the emulator
+and opened (empty profile, so kept history was not compared); Windows UI full test, and gallery 70,
 the gallery also on the shipped files; Android UI tools 64 on the API 36 emulator; Linux compile 0/0.
 Skipped: one Windows UI step, because the user's own app held port 43872. Two checks that depended on
 timing were corrected (voice_drafts.py, ownership_transfer.py).
