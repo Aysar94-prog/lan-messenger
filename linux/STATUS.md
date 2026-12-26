@@ -1,4 +1,4 @@
-2026-12-26: the shared C# engine changed after 3.3.1 (files of deleted messages that are in use, picture removal sent
+2026-12-26: the shared C# engine changed for 3.3.2 (files of deleted messages that are in use, picture removal sent
 at once, search ignores every hamza). The Linux app compiles with it (0 warnings, 0 errors) but was not run or packaged.
 2026-12-26: the shared C# engine changed for 3.3.1 (regular checks during continuous sending, presence kept
 during a save, quotes on files). The Linux app compiles with it (0 warnings, 0 errors) but was not run or packaged.

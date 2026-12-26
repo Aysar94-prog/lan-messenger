@@ -8,7 +8,7 @@ checked in the code by both. Severity is the agreed one. The user chose to fix t
 
 None.
 
-## Fixed after 3.3.1, not in a release yet
+## Fixed in 3.3.2
 
 The five Low ones, asked for by the user on 2026-12-26. Every Windows change has a check that fails on 3.3.1.
 

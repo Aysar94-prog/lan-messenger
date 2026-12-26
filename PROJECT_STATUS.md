@@ -1,3 +1,26 @@
+2026-12-26 +02:00 Claude — RELEASE 3.3.2 WINDOWS AND ANDROID: WINDOWS FILE DIALOGS, PREVIEW CARD.
+Implemented, chosen by the user: File and Fast file ask "File…" or "Folder…" and open the Windows dialog for it
+(ChatWindowAttachments.cs: BuildAttachMenu, ChooseAttachment); the app's own picker, AttachmentPicker.cs, is
+deleted. One DraftCard shows the unsent file or folder; the message box is its caption. The release also carries
+the five Low review findings of the entry below. LM4, LMSTORE4, verification rules and key unchanged. Android
+changed only in the search folding and the version.
+Verified on the final code: 20 two-engine suites, 3.3.1 against 3.3.2 included; message tools 123 (C#) and 119
+(Java); handshake security 11; summaries; storage; folder sending 39; Windows UI full test; gallery 115, on the
+shipped assembly, choosing a file and a folder through the real Windows dialogs; Android UI tools 91 on the API 36
+emulator, and 3.3.2 installed over 3.3.1 there and opened (empty profile);
+Linux compile 0/0; every file of the Windows ZIP against its checksum; APK signer same as 3.3.1.
+Skipped: one Windows UI step, because the user's own app held port 43872. The packaged LanMessenger.exe itself was
+not started, because it would have raised the user's running app instead.
+Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
+Found, not fixed (also in 3.3.1): changing the width of the Windows app's window sends the open chat to the top of
+its loaded messages. Reproduced in the gallery: ScrollToEnd, form.Size=MinimumSize, AtEnd is false, scroll 0.
+Not installed anywhere and not pushed. The user's running app and its data were not touched.
+Outputs: ../outputs/new/LAN-Messenger-3.3.2. 3.2 is in ../outputs/old. 3.3.1 is still in ../outputs/new because the
+user is running the app from that folder: move it to ../outputs/old once closed.
+Evidence: ../outputs/.build/suites-3.3.2 and ui-tools-3.3.2.
+Next: the user tries 3.3.2, decides on the width fix, and says when to push.
+Commands: as for 3.3 below, with LANMSG_OLD_CSHARP=../outputs/.build/suites-3.3.1/csharp/CsharpHarness.dll and
+LANMSG_OLD_JAVA=../outputs/.build/suites-3.3.1/java. The APK is written to ../outputs/.build/android-release.
 2026-12-26 18:15 +02:00 Claude — THE FIVE LOW REVIEW FINDINGS FIXED IN SOURCE, NOT RELEASED.
 Implemented: A05, A09, UI-11, A10, A11/UI-12; what changed is in REVIEW-3.2-FINDINGS.md, where nothing is open.
 Version numbers are still 3.3.1 and no package was built, so ../outputs/new/LAN-Messenger-3.3.1 does not have
@@ -11,8 +34,7 @@ Skipped: one Windows UI step, because the user's own app held port 43872.
 Not run: Android APK build, emulator and phone; Linux runtime.
 Not installed and not pushed. The user now runs 3.3.1 from ../outputs/new; it and its data were not touched. 3.2
 is no longer in use and can move to ../outputs/old.
-Waiting for the user: the Windows file picker (windows/AttachmentPicker.cs) is to be replaced. Proposed, not
-approved: a File/Folder menu that opens the real Windows dialogs, and a clearer preview before Send.
+The Windows file picker proposed then was approved and is in 3.3.2, above.
 Evidence: ../outputs/.build/low-five. Folder window checks alone: FolderSend.dll <folder of a full run> --ui, after
 removing its sender and receiver subfolders. Other commands as for 3.3 below, with LANMSG_OLD_CSHARP and
 LANMSG_OLD_JAVA pointing at ../outputs/.build/suites-3.3.1/csharp/CsharpHarness.dll and .../suites-3.3.1/java.

@@ -20,7 +20,10 @@ static class Gallery
   double last=0;void Slow(string label){var now=clock.Elapsed.TotalSeconds;if(now-last>1)Console.WriteLine($"{now-last,6:F1}s until: {label}");last=now;}
   int checks=0;void Check(bool value,string label){Slow(label);if(!value)throw new Exception("FAIL: "+label);checks++;}
   IEnumerable<Control> All(Control c){yield return c;foreach(Control child in c.Controls)foreach(var d in All(child))yield return d;}
-  void Print(Form f,string name){f.Refresh();using var b=new Bitmap(f.Width,f.Height);using(var g=Graphics.FromImage(b)){var dc=g.GetHdc();PrintWindow(f.Handle,dc,2);g.ReleaseHdc(dc);}b.Save(Path.Combine(root,name+".png"));}
+  // After a Windows dialog PrintWindow can return an older picture of the window, so these are drawn by the controls.
+  void Draw(string name){using var b=new Bitmap(form.Width,form.Height);form.DrawToBitmap(b,new(Point.Empty,form.Size));b.Save(Path.Combine(root,name+".png"));}
+  void PrintHandle(IntPtr window,Size size,string name){using var b=new Bitmap(size.Width,size.Height);using(var g=Graphics.FromImage(b)){var dc=g.GetHdc();PrintWindow(window,dc,2);g.ReleaseHdc(dc);}b.Save(Path.Combine(root,name+".png"));}
+  void Print(Form f,string name){f.Refresh();PrintHandle(f.Handle,f.Size,name);}
   // Opens a modal window through its own path, moves it off screen, takes its picture and closes it.
   void Dialog(string name,Action open,Action<Form>? look=null)
   {
@@ -105,6 +108,34 @@ static class Gallery
     // Two pictures pasted within one second: the second neither replaces nor removes the first while it is being sent.
     using(var picture=new Bitmap(30,20)){Call("StagePastedImage",picture);var earlier=Get<string>("pendingAttachmentPath");Set("pendingAttachmentPath",null);Call("StagePastedImage",picture);var next=Get<string>("pendingAttachmentPath");Check(next!=earlier&&File.Exists(earlier)&&File.Exists(next),"pictures pasted together keep their own files");
      Call("StagePastedImage",picture);Check(File.Exists(Get<string>("pendingAttachmentPath"))&&!File.Exists(next),"a replaced picture is removed, the new one stays");Call("ClearPendingAttachment");File.Delete(earlier);}
+    // The attach buttons ask for a file or a folder, open the real Windows dialog, and show a card before Send.
+    var toSend=Path.Combine(root,"to send");var plans=Path.Combine(toSend,"Plans");Directory.CreateDirectory(plans);var report=Path.Combine(toSend,"Quarterly report.pdf");var view=Path.Combine(toSend,"صورة الموقع.png");
+    File.WriteAllBytes(report,new byte[2_400_000]);File.WriteAllBytes(view,photo);File.WriteAllText(Path.Combine(plans,"notes.txt"),"notes");
+    var attachMenu=Get<ContextMenuStrip>("attachMenu");var draftBox=Get<Control>("attachmentDraft");
+    void Choose(string button,int item,string path,string title)
+    {
+     Get<Button>(button).PerformClick();Check(attachMenu.Visible&&attachMenu.Items[0].Text=="File…"&&attachMenu.Items[1].Text=="Folder…",button+" offers a file or a folder");using(var shown=new Bitmap(attachMenu.Width,attachMenu.Height)){attachMenu.DrawToBitmap(shown,new(Point.Empty,attachMenu.Size));shown.Save(Path.Combine(root,"attach-menu.png"));}
+     string seen="";using var timer=new System.Windows.Forms.Timer{Interval=100};int ticks=0;
+     timer.Tick+=(_,_)=>{
+      var dialog=NativeDialog();if(dialog==0)return;if(++ticks==1){SetWindowPos(dialog,0,-4000,-4000,0,0,0x15);return;}if(ticks<12)return;
+      if(seen==""){var words=new System.Text.StringBuilder(300);GetWindowText(dialog,words,300);seen=words.ToString();GetWindowRect(dialog,out var r);PrintHandle(dialog,new Size(r.Right-r.Left,r.Bottom-r.Top),"windows-dialog-"+(item==0?"file":"folder"));}
+      if(ticks>60){SendMessage(dialog,0x0010,0,0);return;}if(ticks%10!=2)return;
+      var box=GetDlgItem(dialog,1148);if(box==0)box=GetDlgItem(dialog,1152);while(FindWindowEx(box,0,null,null) is var inner&&inner!=0)box=inner;
+      SendMessage(box,0x000C,0,path);PostMessage(GetDlgItem(dialog,1),0x00F5,0,0);};
+     timer.Start();attachMenu.Items[item].PerformClick();timer.Stop();Check(seen==title,"the Windows dialog says what it is for, saw "+seen);
+    }
+    string CardText()=>string.Join("\n",All(draftBox).OfType<Label>().Select(l=>l.Text));
+    void CardFits(string label){var card=draftBox.Controls.Cast<Control>().Single();Check(!((ScrollableControl)draftBox).HorizontalScroll.Visible&&!((ScrollableControl)draftBox).VerticalScroll.Visible&&card.Bottom<=draftBox.ClientSize.Height&&All(card).All(c=>c==card||c.Right<=c.Parent!.ClientSize.Width&&c.Bottom<=c.Parent.ClientSize.Height),label+" fits its row: "+card.Bounds+" in "+draftBox.ClientSize);
+     var dim=All(card).OfType<Label>().Where(l=>Contrast(l.ForeColor,l.BackColor)<4).ToArray();Check(dim.Length==0,label+" is readable: "+string.Join(", ",dim.Select(l=>l.Text)));}
+    Choose("attach",0,report,"Choose a file to send (encrypted, up to 1 GB)");await Until(()=>Get<string>("pendingAttachmentPath")==report,"a file chosen in the Windows dialog is staged");
+    Check(CardText()=="Quarterly report.pdf\nPDF  ·  2.3 MB\nEncrypted · add a caption or press Send"&&!Get<bool>("pendingFast"),"the card names the file, its kind, size and encryption, saw "+CardText());Check(composer.PlaceholderText=="Add a caption…","the message box asks for a caption");CardFits("file card");Draw("attach-file-dark");
+    Choose("fastTransfer",0,view,"Choose a file to send (fast, unencrypted, up to 1 TB)");await Until(()=>Get<string>("pendingAttachmentPath")==view,"another choice replaces the file");
+    Check(Get<bool>("pendingFast")&&CardText().Contains("unencrypted")&&All(draftBox).OfType<PictureBox>().Count()==1,"a fast picture shows itself and the warning");CardFits("picture card");Draw("attach-picture-dark");
+    Choose("attach",1,plans,"Choose a folder to send as a ZIP (encrypted, up to 1 GB)");await Until(()=>Get<object>("pendingFolderArchive")!=null,"a folder chosen in the Windows dialog is prepared");
+    Check(CardText().StartsWith("Plans.zip\nFolder ZIP")&&!Get<bool>("pendingFast"),"the card says a folder goes as a ZIP, saw "+CardText());CardFits("folder card");Call("SetTheme",Enum.Parse(modes,"Light"));CardFits("light folder card");Draw("attach-folder-light");
+    var full=form.Size;form.Size=form.MinimumSize;await Task.Delay(100);CardFits("card in the smallest window");form.Size=full;
+    await (Task)Call("StageAttachment",view,false)!;CardFits("light picture card");Draw("attach-picture-light");Call("SetTheme",Enum.Parse(modes,"Dark"));
+    All(draftBox).OfType<Button>().Single(b=>b.AccessibleName=="Remove").PerformClick();Check(!draftBox.Visible&&Get<string?>("pendingAttachmentPath")==null&&composer.PlaceholderText=="Write a message…"&&File.Exists(view),"Remove clears the card and leaves the file alone");
     // A voice message or a file can answer a quote, with or without words.
     async Task<string> Record(){var id=engine.CreateVoiceDraft(sara.Id,false);using(var writer=engine.OpenVoiceDraftWriter(id)){for(int i=0;i<40;i++)await writer.WriteFrame(new byte[640]);await writer.CloseAsync();}engine.FinalizeVoiceDraft(id);return id;}
     var spoken=await Record();Call("StartReply",notes);composer.Text="listen";Call("SendVoiceDraftClicked",spoken);await Until(()=>sara.Messages(engine.Id).Any(m=>m.FileName.EndsWith(".lanvoice.wav")&&m.Text.StartsWith("> Sara: Here is the view")&&m.Text.EndsWith("\nlisten")),"a voice reply takes its quote");
@@ -154,6 +185,22 @@ static class Gallery
   Application.Idle+=run;Application.Run();
  }
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
+ // The Windows file and folder dialogs are not forms, so they are found and answered by window handle.
+ static IntPtr NativeDialog(){IntPtr found=0;EnumThreadWindows(GetCurrentThreadId(),(w,_)=>{var name=new System.Text.StringBuilder(32);GetClassName(w,name,32);if(!IsWindowVisible(w)||name.ToString()!="#32770")return true;found=w;return false;},0);return found;}
+ delegate bool WindowSeen(IntPtr window,nint data);
+ struct Edges{public int Left,Top,Right,Bottom;}
+ [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread,WindowSeen seen,nint data);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Edges edges);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window,int id);
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string? type,string? title);
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetClassName(IntPtr window,System.Text.StringBuilder name,int size);
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetWindowText(IntPtr window,System.Text.StringBuilder text,int size);
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window,int message,nint first,string second);
+ [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window,int message,nint first,nint second);
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,nint first,nint second);
  static double Contrast(Color a,Color b)
  {
   static double L(Color c){static double F(int v){double s=v/255.0;return s<=0.03928?s/12.92:Math.Pow((s+0.055)/1.055,2.4);}return 0.2126*F(c.R)+0.7152*F(c.G)+0.0722*F(c.B);}

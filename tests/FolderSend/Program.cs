@@ -215,71 +215,50 @@ class Check
                 engine.Start("127.0.0.25",46792,46791);
                 await engine.AddAddress("127.0.0.26:46792");await peer.AddAddress("127.0.0.25:46792");
                 Call("RestoreWindow",peer.Id);Call("Render");
-                bool pickerCalled=false;Set("attachmentPicker",(Func<bool,string?>)(_=>{pickerCalled=true;return null;}));
-                await CallAsync("PickAttachment",false);
+                bool pickerCalled=false;Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>{pickerCalled=true;return null;}));
+                await CallAsync("PickAttachment",false,false);
                 Assert(!pickerCalled&&Field("pendingAttachmentPath")==null,"Unverified contact selected a folder");
                 Pass("Unverified Windows contact cannot invoke folder picker");
                 var code=engine.PairingCode(peer.Id);engine.Verify(peer.Id,code);peer.Verify(engine.Id,code);Call("Render");
-                Assert(type.GetField("attachmentMenu",Private)==null,"Separate Folder action remains");
-                var pickerType=type.Assembly.GetType("LanMessenger.AttachmentPicker")!;
-                async Task CheckPicker(string selection,bool folder)
-                {
-                    using var picker=(Form)Activator.CreateInstance(pickerType,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{"Choose file or folder",Path.Combine(root,"Documents-שלום")},null)!;
-                    picker.ShowInTaskbar=false;picker.Opacity=0;picker.Show(form);
-                    var list=(ListView)pickerType.GetField("entries",Private)!.GetValue(picker)!;
-                    await Wait(()=>list.Enabled&&list.VirtualListSize>1,"Combined picker lists files and folders");
-                    var index=Enumerable.Range(0,list.VirtualListSize).Single(i=>list.Items[i].Text==selection);list.SelectedIndices.Add(index);
-                    var select=(Button)pickerType.GetField("select",Private)!.GetValue(picker)!;
-                    Assert(select.Enabled,"Shared Select button disabled");
-                    using(var shot=new Bitmap(picker.Width,picker.Height)){picker.DrawToBitmap(shot,new Rectangle(Point.Empty,picker.Size));shot.Save(Path.Combine(root,folder?"combined-picker-folder.png":"combined-picker-file.png"));}
-                    select.PerformClick();
-                    var result=(string)pickerType.GetProperty("SelectedPath",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(picker)!;
-                    Assert(folder?Directory.Exists(result):File.Exists(result),"Combined picker returned wrong kind");
-                    Pass(folder?"Same Select action accepts a folder":"Same Select action accepts an ordinary file");
-                }
-                await CheckPicker("nested",true);await CheckPicker("random.bin",false);
-                using(var largePicker=(Form)Activator.CreateInstance(pickerType,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{"Large-folder picker",Path.Combine(root,"many")},null)!)
-                {
-                    largePicker.ShowInTaskbar=false;largePicker.Opacity=0;largePicker.Show(form);
-                    var list=(ListView)pickerType.GetField("entries",Private)!.GetValue(largePicker)!;
-                    await Wait(()=>list.Enabled&&list.VirtualListSize==65538,"Picker accepts >20,000 children through virtual rows");
-                    Assert(list.VirtualMode,"Large picker allocates native rows for entire directory");
-                    list.SelectedIndices.Add(0);
-                    ((Button)pickerType.GetField("select",Private)!.GetValue(largePicker)!).PerformClick();
-                    Assert((string?)pickerType.GetProperty("SelectedPath",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(largePicker)==Path.Combine(root,"many"),"Current large folder cannot be selected");
-                    Pass("Current large folder remains selectable without a new Folder action");
-                }
+                // The File and Fast file buttons offer the same two choices, and each asks the right Windows dialog.
+                var menu=(ContextMenuStrip)Field("attachMenu")!;var asked=new List<(bool Fast,bool Folder)>();
+                Assert(menu.Items.Cast<ToolStripItem>().Select(i=>i.Text).SequenceEqual(new[]{"File…","Folder…"}),"Attach menu items");
+                Set("attachmentPicker",(Func<bool,bool,string?>)((fast,folder)=>{asked.Add((fast,folder));return null;}));
+                foreach(var button in new[]{"attach","fastTransfer"}){((Button)Field(button)!).PerformClick();Assert(menu.Visible,"Attach menu did not open");foreach(ToolStripItem item in menu.Items)item.PerformClick();menu.Close();}
+                Assert(asked.SequenceEqual(new[]{(false,false),(false,true),(true,false),(true,true)}),"Attach menu asked for the wrong kind");
+                Pass("Both send buttons offer a file or a folder");
+                Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>{pickerCalled=true;return null;}));
 
                 var source=Path.Combine(root,"Documents-שלום");
                 var normal=Path.Combine(root,"normal.txt");File.WriteAllText(normal,"unchanged");
                 Set("pendingAttachmentPath",normal);Set("pendingAttachmentName","normal.txt");Set("pendingAttachmentTarget",peer.Id);
                 Call("RenderPendingAttachment");
-                await CallAsync("PickAttachment",false);
+                await CallAsync("PickAttachment",false,false);
                 Assert(pickerCalled&&(string?)Field("pendingAttachmentPath")==normal,"Picker cancellation discarded existing file");
                 Pass("Cancelling shared picker preserves existing ordinary-file draft");
                 foreach(bool fast in new[]{false,true})
                 {
                     bool? chosenMode=null;
-                    Set("attachmentPicker",(Func<bool,string?>)(mode=>{chosenMode=mode;return normal;}));
-                    await CallAsync("PickAttachment",fast);
+                    Set("attachmentPicker",(Func<bool,bool,string?>)((mode,_)=>{chosenMode=mode;return normal;}));
+                    await CallAsync("PickAttachment",fast,false);
                     Assert(chosenMode==fast&&(string?)Field("pendingAttachmentPath")==normal&&(bool)Field("pendingFast")! == fast&&Field("pendingFolderArchive")==null,"Ordinary-file behavior/mode changed");
                     Call("ClearPendingAttachment");Call("Render");
                     Assert(File.Exists(normal),"Ordinary source deleted on Remove");
                     Pass($"{(fast?"Fast file":"File")} ordinary selection keeps original path and mode");
-                    Set("attachmentPicker",(Func<bool,string?>)(_=>source));
-                    var cancelled=CallAsync("PickAttachment",fast);
-                    ((Control)Field("attachmentDraft")!).Controls.OfType<Button>().Single(b=>b.Text=="Cancel").PerformClick();
+                    Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>source));
+                    var cancelled=CallAsync("PickAttachment",fast,false);
+                    Buttons((Control)Field("attachmentDraft")!).Single(b=>b.Text=="Cancel").PerformClick();
                     await cancelled;
                     Assert(Field("pendingAttachmentPath")==null&&Field("folderPreparation")==null,"Cancelled preparation returned stale draft");
                     var drafts=(string)Field("folderDraftRoot")!; // Not there yet when the cancel came before any work.
                     Assert(!Directory.Exists(drafts)||!Directory.GetDirectories(drafts).Any(),"Cancelled preparation leaked");
                     Pass($"{(fast?"Fast file":"File")} folder preparation cancellation cleans and cannot repopulate draft");
                 }
-                Set("attachmentPicker",(Func<bool,string?>)(_=>source));
-                var prepare=CallAsync("PickAttachment",false);
+                Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>source));
+                var prepare=CallAsync("PickAttachment",false,false);
                 Assert(Field("folderPreparation")!=null&&!((Button)Field("send")!).Enabled,"Preparation not visible/send enabled");
                 var panel=(Control)Field("attachmentDraft")!;
-                Assert(panel.Controls.OfType<Button>().Any(b=>b.Text=="Cancel"),"No preparation Cancel action");
+                Assert(Buttons(panel).Any(b=>b.Text=="Cancel"),"No preparation Cancel action");
                 await prepare;
                 var zipPath=(string)Field("pendingAttachmentPath")!;
                 Assert(zipPath.EndsWith("archive.zip")&&File.Exists(zipPath)&&!(bool)Field("pendingFast")!,"Folder draft missing or Fast enabled");
@@ -303,8 +282,8 @@ class Check
                 Assert(!File.Exists(zipPath)&&engine.ReadAttachment(queued).SequenceEqual(bytes),"ZIP copy or cleanup after queue failed");
                 Pass("Offline Send durably queues encrypted ZIP with caption and removes plaintext draft");
                 // Fast-file folder ZIP must become a durable RAW source without silently using TLS.
-                Set("attachmentPicker",(Func<bool,string?>)(_=>source));
-                await CallAsync("PickAttachment",true);
+                Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>source));
+                await CallAsync("PickAttachment",true,false);
                 var fastDraft=(string)Field("pendingAttachmentPath")!;
                 Assert((bool)Field("pendingFast")!&&TextIn((Control)Field("attachmentDraft")!).Contains("unencrypted"),"Fast folder mode/warning lost");
                 ((TextBox)Field("composer")!).Text="Fast folder caption";await CallAsync("Send");
@@ -315,18 +294,18 @@ class Check
                 var isFast=typeof(PeerEngine).GetMethod("IsFastAttachment",Private)!;
                 Assert((bool)isFast.Invoke(engine,new object[]{fastQueued})!&&!(bool)isFast.Invoke(engine,new object[]{queued})!,"Selected transfer modes switched");
                 Pass("Fast folder uses Fast source-reference path, warning and durable generated ZIP");
-                Set("attachmentPicker",(Func<bool,string?>)(_=>normal));await CallAsync("PickAttachment",true);
+                Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>normal));await CallAsync("PickAttachment",true,false);
                 ((TextBox)Field("composer")!).Text="Ordinary Fast file";await CallAsync("Send");
                 var ordinaryFast=engine.Messages(peer.Id).Single(m=>m.Text=="Ordinary Fast file");
                 Assert(engine.SavedDestination(ordinaryFast)==normal,"Ordinary Fast file source was copied or changed");
                 Pass("Ordinary Fast File still references original user file");
-                Set("attachmentPicker",(Func<bool,string?>)(_=>normal));await CallAsync("PickAttachment",false);
+                Set("attachmentPicker",(Func<bool,bool,string?>)((_,_)=>normal));await CallAsync("PickAttachment",false,false);
                 ((TextBox)Field("composer")!).Text="Ordinary File";await CallAsync("Send");
                 var ordinaryFile=engine.Messages(peer.Id).Single(m=>m.Text=="Ordinary File");
                 Assert(engine.ReadAttachment(ordinaryFile).SequenceEqual(File.ReadAllBytes(normal))&&!(bool)isFast.Invoke(engine,new object[]{ordinaryFile})!,"Ordinary File changed pipeline");
                 Pass("Ordinary File still owns an encrypted stored copy");
                 // Switching chats cancels a pending preparation and removes its plaintext draft.
-                var switching=CallAsync("PickAttachment",true);
+                var switching=CallAsync("PickAttachment",true,false);
                 ((ListBox)Field("contacts")!).SelectedIndex=-1;await switching;
                 Assert(Field("pendingAttachmentPath")==null&&Field("folderPreparation")==null,"Switching conversation left draft");
                 Pass("Conversation switch clears attachment state");
@@ -387,6 +366,7 @@ class Check
         Application.Idle+=run;Application.Run();
         if(Environment.ExitCode!=0)throw new Exception("Windows folder UI/transfer checks failed");
     }
+    static IEnumerable<Button> Buttons(Control control)=>control.Controls.Cast<Control>().SelectMany(c=>c is Button b?[b]:Buttons(c));
     static string TextIn(Control control)=>control.Text+string.Concat(control.Controls.Cast<Control>().Select(TextIn));
     static async Task Wait(Func<bool> condition,string label)
     {

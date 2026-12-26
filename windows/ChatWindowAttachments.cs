@@ -2,25 +2,27 @@ namespace LanMessenger;
 sealed partial class ChatWindow
 {
     string folderDraftRoot = "";
-    string lastAttachmentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    string lastAttachmentDirectory = ""; // Empty: Windows opens where this app was last.
     FolderArchiveDraft? pendingFolderArchive;
     CancellationTokenSource? folderPreparation;
     string folderPreparationText = "";
-    // Optional combined-picker override for the native Windows integration harness.
-    Func<bool,string?>? attachmentPicker=null;
+    // Stands in for the Windows dialogs in the integration harness: (fast, folder) to a path.
+    Func<bool,bool,string?>? attachmentPicker=null;
+    readonly ContextMenuStrip attachMenu=new();
+    bool attachFast;
 
     async Task PrepareFolder(string path,string target,bool fast)
     {
         if(selected!=target||!send.Enabled)return;
         ClearPendingAttachment();
         var cancellation=new CancellationTokenSource();folderPreparation=cancellation;
-        pendingAttachmentTarget=target;folderPreparationText="Preparing folder ZIP…";
+        pendingAttachmentTarget=target;folderPreparationText="Reading the folder…";
         RenderPendingAttachment();Render();
         var progress=new Progress<FolderArchive.Progress>(p=>{
             if(IsDisposed||folderPreparation!=cancellation)return;
-            folderPreparationText=$"Preparing folder ZIP… {p.Entries:N0} entries · {FormatSize(p.Bytes)}";
+            folderPreparationText=$"{p.Entries:N0} entries · {FormatSize(p.Bytes)}";
             // Update just the label: recreating the Cancel button under the pointer loses clicks.
-            if(attachmentDraft.Controls.Count>0)attachmentDraft.Controls[0].Text=folderPreparationText;
+            if(attachmentDraft.Controls.Count==1&&attachmentDraft.Controls[0] is DraftCard card)card.Controls.OfType<TableLayoutPanel>().Single().Controls[1].Text=folderPreparationText;
         });
         FolderArchiveDraft? archive=null;
         try{
@@ -39,17 +41,28 @@ sealed partial class ChatWindow
             if(!IsDisposed){RenderPendingAttachment();Render();}
         }
     }
-    Task AttachFile()=>PickAttachment(false);
-    async Task PickAttachment(bool fast)
+    // Windows has one dialog for files and another for folders, so the button asks which first.
+    void BuildAttachMenu()
+    {
+        attachMenu.Items.Add("File…",null,async(_,_)=>await PickAttachment(attachFast,false));attachMenu.Items.Add("Folder…",null,async(_,_)=>await PickAttachment(attachFast,true));
+        void Open(Control button,bool fast){attachFast=fast;attachMenu.Show(button,Point.Empty,ToolStripDropDownDirection.AboveRight);}
+        attach.Click+=(_,_)=>Open(attach,false);fastTransfer.Click+=(_,_)=>Open(fastTransfer,true);
+        attachmentDraft.Resize+=(_,_)=>FitDraftCard();
+    }
+    string? ChooseAttachment(bool fast,bool folder)
+    {
+        var how=fast?"fast, unencrypted, up to 1 TB":"encrypted, up to 1 GB";var start=Directory.Exists(lastAttachmentDirectory)?lastAttachmentDirectory:"";
+        if(folder){
+            using var folders=new FolderBrowserDialog{Description=$"Choose a folder to send as a ZIP ({how})",UseDescriptionForTitle=true,ShowNewFolderButton=false,InitialDirectory=start};
+            return folders.ShowDialog(this)==DialogResult.OK?folders.SelectedPath:null;
+        }
+        using var files=new OpenFileDialog{Title=$"Choose a file to send ({how})",Filter="All files|*.*",InitialDirectory=start,RestoreDirectory=true};
+        return files.ShowDialog(this)==DialogResult.OK?files.FileName:null;
+    }
+    async Task PickAttachment(bool fast,bool folder)
     {
         if(selected==null||!send.Enabled)return;var target=selected;
-        string? path;
-        if(attachmentPicker!=null)path=attachmentPicker(fast);
-        else{
-            var initial=Directory.Exists(lastAttachmentDirectory)?lastAttachmentDirectory:Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            using var picker=new AttachmentPicker(fast?"Fast file · choose a file or folder · up to 1 TiB":"File · choose a file or folder · up to 1 GiB",initial);
-            path=picker.ShowDialog(this)==DialogResult.OK?picker.SelectedPath:null;
-        }
+        var path=attachmentPicker!=null?attachmentPicker(fast,folder):ChooseAttachment(fast,folder);
         if(path==null||selected!=target)return;
         await StageAttachment(path,fast);
     }
@@ -58,7 +71,7 @@ sealed partial class ChatWindow
         if(selected==null||!send.Enabled)return;var target=selected;
         try{
             if(Directory.Exists(path)){
-                lastAttachmentDirectory=path;await PrepareFolder(path,target,fast);return;
+                lastAttachmentDirectory=Path.GetDirectoryName(path)??path;await PrepareFolder(path,target,fast);return;
             }
             var size=await Task.Run(()=>new FileInfo(path).Length);
             if(size>(fast?PeerEngine.MaxFastFileSize:PeerEngine.MaxFileSize))throw new IOException(fast?"Fast transfer limit is 1 TiB.":"Files must be 1 GiB or smaller. Use Fast file for a larger one.");
@@ -67,28 +80,46 @@ sealed partial class ChatWindow
             pendingFast=fast;pendingAttachmentPath=path;pendingAttachmentName=Path.GetFileName(path);pendingAttachmentTarget=target;RenderPendingAttachment();composer.Focus();
         }catch(Exception e){if(!IsDisposed)MessageBox.Show(this,e.Message,"Could not prepare attachment");}
     }
+    // The one card above the message box: what is about to be sent, how, and a way out of it.
+    void ShowDraftCard(Control visual,string title,(string Text,Color Color)[] lines,RoundButton button)
+    {
+        int line=S(20),text=(lines.Length+1)*line;
+        var card=new DraftCard{BackColor=Theme.Panel,ColumnCount=3,RowCount=1,Margin=Padding.Empty,Padding=new Padding(S(10),S(8),S(8),S(8)),Height=Math.Max(text,visual.Height)+S(16),AccessibleRole=AccessibleRole.Grouping,AccessibleName=string.Join(", ",lines.Select(l=>l.Text).Prepend(title))};
+        card.ColumnStyles.Add(new(SizeType.AutoSize));card.ColumnStyles.Add(new(SizeType.Percent,100));card.ColumnStyles.Add(new(SizeType.AutoSize));card.RowStyles.Add(new(SizeType.Percent,100));
+        visual.Anchor=button.Anchor=AnchorStyles.None;visual.Margin=new Padding(0,0,S(12),0);button.Margin=new Padding(S(8),0,0,0);
+        var details=new TableLayoutPanel{ColumnCount=1,RowCount=lines.Length+1,Height=text,Anchor=AnchorStyles.Left|AnchorStyles.Right,Margin=Padding.Empty};details.ColumnStyles.Add(new(SizeType.Percent,100));
+        foreach(var (words,color,font) in lines.Select(l=>(l.Text,l.Color,Theme.Font(9))).Prepend((title,Theme.Ink,Theme.Font(10,FontStyle.Bold)))){
+            details.RowStyles.Add(new(SizeType.Absolute,line));var label=new LineLabel{Text=words,Font=font,ForeColor=color,Dock=DockStyle.Fill,Margin=Padding.Empty,UseMnemonic=false};
+            tips.SetToolTip(label,words);details.Controls.Add(label);
+        }
+        card.Controls.Add(visual,0,0);card.Controls.Add(details,1,0);card.Controls.Add(button,2,0);
+        attachmentDraft.Visible=true;pendingAttachmentRow.Height=card.Height+attachmentDraft.Padding.Vertical;attachmentDraft.Controls.Add(card);FitDraftCard();
+    }
+    void FitDraftCard(){if(attachmentDraft.Controls.Count==1&&attachmentDraft.Controls[0] is DraftCard card)card.Width=Math.Clamp(attachmentDraft.ClientSize.Width-attachmentDraft.Padding.Horizontal,S(240),S(620));}
+    IconTile FileTile(string glyph)=>new(){Glyph=glyph,Size=new Size(S(48),S(48))};
     void RenderPendingAttachment()
     {
         foreach(Control control in attachmentDraft.Controls.Cast<Control>().ToArray())control.Dispose();attachmentDraft.Controls.Clear();
+        bool empty=pendingAttachmentPath==null&&folderPreparation==null;attachmentDraft.AutoScroll=empty; // The card always fits; only the voice draft may need to scroll.
+        composer.PlaceholderText=empty?"Write a message…":"Add a caption…";
         if(folderPreparation!=null){
-            attachmentDraft.Visible=true;pendingAttachmentRow.Height=S(72);
-            attachmentDraft.Controls.Add(MessageLabel(folderPreparationText,10,Theme.Ink,330,true));
             var cancel=new RoundButton{Text="Cancel",AutoSize=true};cancel.Click+=(_,_)=>{ClearPendingAttachment();Render();};
-            attachmentDraft.Controls.Add(cancel);return;
+            ShowDraftCard(FileTile("\uE8B7"),"Preparing folder ZIP…",[(folderPreparationText,Theme.Muted)],cancel);return;
         }
         if(pendingAttachmentPath==null){attachmentDraft.Visible=false;pendingAttachmentRow.Height=0;lastVoicePanel="";RenderVoicePanel();return;}
-        attachmentDraft.Visible=true;
-        var path=pendingAttachmentPath;long size;try{size=new FileInfo(path).Length;}catch{size=0;}
+        var path=pendingAttachmentPath;var folder=pendingFolderArchive;long size;try{size=new FileInfo(path).Length;}catch{size=0;}
         // Only decode a thumbnail for attachments small enough that reading them fully is cheap;
         // a large file just shows its name/size, matching how most desktop apps handle big attachments.
-        if(size>0&&size<=ThumbnailPreviewCap){Image? thumb=null;try{thumb=TryImageThumbnail(File.ReadAllBytes(path),S(150),S(104));}catch{}
-            if(thumb!=null){var image=new PictureBox{Image=thumb,Size=thumb.Size,Margin=new Padding(0,0,S(12),0),SizeMode=PictureBoxSizeMode.Zoom,Cursor=Cursors.Hand};image.Click+=(_,_)=>PreviewImagePath(path,pendingAttachmentName);image.Disposed+=(_,_)=>thumb.Dispose();attachmentDraft.Controls.Add(image);}}
-        bool hasPicture=attachmentDraft.Controls.Count>0;pendingAttachmentRow.Height=S(hasPicture?122:pendingFolderArchive!=null?124:96);
-        if(!hasPicture)attachmentDraft.Controls.Add(new IconTile{Glyph=FileGlyph(pendingAttachmentName),Size=new Size(S(42),S(42)),Margin=new Padding(0,S(2),S(12),0)});
-        var details=new FlowLayoutPanel{FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoSize=true};
-        var folderNote=pendingFolderArchive==null?"":"\nFolder ZIP · receiver saves and extracts"+(pendingFolderArchive.SkippedLinks>0?$"\n{pendingFolderArchive.SkippedLinks} links/junctions omitted":"");
-        details.Controls.Add(MessageLabel(pendingAttachmentName+"  ·  "+FormatSize(size)+(pendingFast?(pendingFolderArchive==null?"\nFast transfer · unencrypted · keep original until downloaded":"\nFast transfer · unencrypted · ZIP kept for downloads"):"\nReady to send")+folderNote,10,Theme.Ink,S(520),true));
-        var remove=new RoundButton{Text="Remove",AutoSize=true};remove.Font=Theme.Font(9,FontStyle.Bold);remove.Margin=new Padding(0,S(4),0,0);remove.Click+=(_,_)=>ClearPendingAttachment();details.Margin=Padding.Empty;details.Controls.Add(remove);attachmentDraft.Controls.Add(details);
+        Control? visual=null;
+        if(size>0&&size<=ThumbnailPreviewCap&&folder==null){Image? thumb=null;try{thumb=TryImageThumbnail(File.ReadAllBytes(path),S(128),S(80));}catch{}
+            if(thumb!=null){var name=pendingAttachmentName;visual=new PictureBox{Image=thumb,Size=thumb.Size,SizeMode=PictureBoxSizeMode.Zoom,Cursor=Cursors.Hand,AccessibleName="Open the picture"};visual.Click+=(_,_)=>PreviewImagePath(path,name);visual.Disposed+=(_,_)=>thumb.Dispose();tips.SetToolTip(visual,"Open the picture");}}
+        var kind=Path.GetExtension(pendingAttachmentName).TrimStart('.').ToUpperInvariant();
+        var lines=new List<(string,Color)>{
+            ((folder!=null?"Folder ZIP · receiver saves and extracts":kind.Length is >0 and <=8?kind:"File")+"  ·  "+FormatSize(size),Theme.Muted),
+            pendingFast?("Fast transfer · unencrypted · "+(folder==null?"keep original until downloaded":"ZIP kept for downloads"),Theme.Warning):("Encrypted · add a caption or press Send",Theme.Muted)};
+        if(folder?.SkippedLinks>0)lines.Add(($"{folder.SkippedLinks} links/junctions omitted",Theme.Warning));
+        var remove=new RoundButton{Glyph="\uE711",GlyphSize=10,Plain=true,Round=true,Size=new Size(S(34),S(34)),AccessibleName="Remove"};tips.SetToolTip(remove,"Remove");remove.Click+=(_,_)=>{ClearPendingAttachment();composer.Focus();};
+        ShowDraftCard(visual??FileTile(folder!=null?"\uE8B7":FileGlyph(pendingAttachmentName)),pendingAttachmentName,[..lines],remove);
     }
     void ClearPendingAttachment(){DeletePasteDraft(pendingAttachmentPath);folderPreparation?.Cancel();folderPreparation=null;pendingFolderArchive?.Dispose();pendingFolderArchive=null;pendingAttachmentPath=null;pendingAttachmentName="";pendingAttachmentTarget=null;pendingFast=false;if(!IsDisposed)RenderPendingAttachment();}
     Func<PeerEngine.Message,string?>? downloadDestinationPicker=null;

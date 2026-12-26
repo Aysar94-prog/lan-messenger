@@ -58,6 +58,17 @@ sealed class PillLabel:Label
         using var path=Theme.RoundedPath(new RectangleF(0.5f,0.5f,Width-1,Height-1),Height/2f);using var brush=new SolidBrush(BackColor);e.Graphics.FillPath(brush,path);
     }
 }
+// The rounded card behind an unsent attachment.
+sealed class DraftCard:TableLayoutPanel
+{
+    public DraftCard(){DoubleBuffered=true;ResizeRedraw=true;}
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        e.Graphics.Clear(Parent?.BackColor??BackColor);e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var path=Theme.RoundedPath(new RectangleF(0.5f,0.5f,Width-1,Height-1),Math.Min(12,Height/2f));using var fill=new SolidBrush(BackColor);using var line=new Pen(Theme.Border);
+        e.Graphics.FillPath(fill,path);e.Graphics.DrawPath(line,path);
+    }
+}
 // The coloured square with a file-type icon.
 sealed class IconTile:Control
 {

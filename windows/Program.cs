@@ -21,7 +21,7 @@ static class Program
 }
 sealed partial class ChatWindow : Form
 {
-    public const string AppVersion="3.3.1";
+    public const string AppVersion="3.3.2";
     readonly PeerEngine engine;
     readonly NotifyIcon tray=new(){Icon=SystemIcons.Information,Text="LAN Messenger",Visible=true};
     readonly ToolTip tips=new();
@@ -101,11 +101,11 @@ sealed partial class ChatWindow : Form
         folderDraftRoot=Path.Combine(data,"folder-drafts");
         _=Task.Run(()=>{try{FolderArchive.CleanupAbandoned(folderDraftRoot);}catch(IOException){}catch(UnauthorizedAccessException){}});
         try{var raw=engine.Avatar;if(raw!=null)avatarImage=TryImageThumbnail(raw,128,128);}catch{}
-        BuildLayout();BuildSearch();BuildReply();BuildChatRows();BuildMenus();BuildContactMenu();BuildMessageMenu();BuildDropAndPaste(data);
+        BuildLayout();BuildAttachMenu();BuildSearch();BuildReply();BuildChatRows();BuildMenus();BuildContactMenu();BuildMessageMenu();BuildDropAndPaste(data);
         Theme.NativeTheme(this);foreach(Control c in new Control[]{contacts,feed,attachmentDraft,composer})Theme.NativeTheme(c);
 
         createGroup.Click+=(_,_)=>CreateGroup();avatarBox.Click+=async(_,_)=>await ChangeAvatar();ownName.Click+=(_,_)=>ChangeName();
-        attach.Click+=async(_,_)=>await AttachFile();fastTransfer.Click+=async(_,_)=>await PickAttachment(true);members.Click+=(_,_)=>ShowMembers();
+        members.Click+=(_,_)=>ShowMembers();
         recordVoice.Click+=(_,_)=>StartVoiceRecording();stopRecording.Click+=(_,_)=>StopVoiceRecording();
         verify.Click+=(_,_)=>VerifyDevice();callButton.Click+=(_,_)=>StartCallToSelected();
         feed.Resize+=(_,_)=>{if(selected==null)return;if(IsHandleCreated)BeginInvoke(new Action(SettleFeed));if(feed.Width!=feedWidth){lastFeed="";Render();}else if(heldAtEnd&&feedConversation==selected)ScrollToEnd();};feed.TopReached+=LoadOlderPage;
