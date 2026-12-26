@@ -4,6 +4,7 @@ import java.io.*;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
@@ -12,8 +13,8 @@ import java.util.function.BooleanSupplier;
  *  tests/MeasureWindows/MessageToolsCheck.cs. */
 public final class MessageToolsCheck {
   static int passed;
-  static void check(boolean value,String label){if(!value)throw new AssertionError("FAIL: "+label);passed++;}
-  static void until(BooleanSupplier condition,String label,int seconds)throws Exception {long end=System.nanoTime()+seconds*1_000_000_000L;while(!condition.getAsBoolean()){if(System.nanoTime()>end)throw new AssertionError("TIMEOUT: "+label);Thread.sleep(40);}passed++;}
+  static synchronized void check(boolean value,String label){if(!value)throw new AssertionError("FAIL: "+label);passed++;}
+  static void until(BooleanSupplier condition,String label,int seconds)throws Exception {long end=System.nanoTime()+seconds*1_000_000_000L;while(!condition.getAsBoolean()){if(System.nanoTime()>end)throw new AssertionError("TIMEOUT: "+label);Thread.sleep(40);}check(true,label);}
   static PeerEngine.Message text(String from,String to,String text,String group,String status){return new PeerEngine.Message(UUID.randomUUID().toString(),from,to,text,System.currentTimeMillis(),status,group,"",0,"");}
   static PeerEngine.Message file(String from,String to,String name){return new PeerEngine.Message(UUID.randomUUID().toString(),from,to,"",System.currentTimeMillis(),"Seen","",name,3,String.join("",Collections.nCopies(64,"a")));}
   static boolean has(PeerEngine e,String conversation,String id){for(PeerEngine.Message m:e.messages(conversation))if(m.id.equals(id))return true;return false;}
@@ -22,7 +23,7 @@ public final class MessageToolsCheck {
 
   public static void main(String[] args)throws Exception {
     File root=new File(args[0],"android-message-tools-"+UUID.randomUUID());
-    rules();localState(new File(root,"local"));windows(new File(root,"window"));network(new File(root,"net"));
+    rules();localState(new File(root,"local"));waiting(new File(root,"waiting"));windows(new File(root,"window"));AtomicReference<Throwable> other=new AtomicReference<>();Thread back=new Thread(()->{try{takeBack(new File(root,"back"));}catch(Throwable e){other.set(e);}});back.start();try{network(new File(root,"net"));}finally{back.join();}if(other.get()!=null)throw new AssertionError(other.get());
     System.out.println("PASS|message-tools|"+passed+" checks");
   }
 
@@ -49,9 +50,9 @@ public final class MessageToolsCheck {
   }
 
   static final class FailingProtector implements SecureIdentity.Protector {
-    final TestProtector inner;volatile int failAfter=-1;
+    final TestProtector inner;volatile int failAfter=-1;volatile Runnable during;
     FailingProtector(File root)throws Exception{inner=new TestProtector(root);}
-    public byte[] protect(byte[] data)throws Exception{if(failAfter==0)throw new IOException("Injected save failure");if(failAfter>0)failAfter--;return inner.protect(data);}
+    public byte[] protect(byte[] data)throws Exception{Runnable now=during;if(now!=null)now.run();if(failAfter==0)throw new IOException("Injected save failure");if(failAfter>0)failAfter--;return inner.protect(data);}
     public byte[] unprotect(byte[] data)throws Exception{return inner.unprotect(data);}
   }
   static void localState(File root)throws Exception {
@@ -92,6 +93,68 @@ public final class MessageToolsCheck {
       check(!text.contains("M\t"+target.id)&&text.contains("H\t"+peer+"/"+target.id),name+" no longer holds the deleted message");
     }
     try(PeerEngine again=new PeerEngine(root,"x",protector)){check(!has(again,peer,target.id)&&!has(again,peer,late.id)&&again.hidden.contains(peer+"/"+target.id),"delete survives restart");}
+  }
+
+  static void refused(Callable<?> action,String words,String label)throws Exception{try{action.call();}catch(IOException e){check(e.getMessage().contains(words),label+", said: "+e.getMessage());return;}throw new AssertionError("FAIL: "+label);}
+  static PeerEngine.Message to(PeerEngine.Message m,String to,String status){PeerEngine.Message copy=m.copy();copy.to=to;copy.status=status;return copy;}
+  static void contact(PeerEngine e,String id,String name,String fingerprint,String verified){PeerEngine.Peer p=new PeerEngine.Peer(id,name,"127.0.0.9",9);p.fingerprint=fingerprint;p.verified=verified;e.peers.put(id,p);}
+  // Who a message waits for and why, and taking it back, including around a send in progress.
+  static void waiting(File root)throws Exception {
+    FailingProtector protector=new FailingProtector(root);String sara=UUID.randomUUID().toString(),omar=UUID.randomUUID().toString(),lina=UUID.randomUUID().toString(),gone=UUID.randomUUID().toString(),group=UUID.randomUUID().toString();PeerEngine.Message later,team2;
+    try(PeerEngine e=new PeerEngine(root,"Local",protector)){
+      contact(e,sara,"Sara","f","f");contact(e,omar,"Omar","f","");contact(e,lina,"Lina","new","old");
+      e.groups.put(group,new PeerEngine.Group(group,e.id,"Team",new String[]{e.id,sara,omar,lina},1));
+      PeerEngine.Message one=text(e.id,sara,"> Sara: hi\nmy answer","","Queued"),shared=text(e.id,sara,"to the team",group,"Delivered"),old=text(e.id,gone,"long ago","","Queued"),done=text(e.id,sara,"done","","Delivered");shared.time=one.time+5;old.time=1700000000000L;
+      e.messages.addAll(Arrays.asList(old,one,shared,to(shared,omar,"Queued"),to(shared,lina,"Queued"),to(shared,gone,"Queued"),text(sara,e.id,"incoming","","Received"),done));e.save();
+      List<WaitingMessages.Item> list=WaitingMessages.list(e);check(list.size()==3&&list.get(0).message.id.equals(shared.id)&&list.get(1).message.id.equals(one.id)&&list.get(2).message.id.equals(old.id)&&WaitingMessages.count(e)==3&&e.pending()==5,"one entry per message, newest first");
+      WaitingMessages.Item team=list.get(0);check(team.name.equals("Team")&&team.conversation.equals(group)&&team.reached==1&&team.waiting.size()==3&&team.waiting.get(0).reason==WaitingMessages.Reason.NOT_VERIFIED&&team.waiting.get(1).reason==WaitingMessages.Reason.KEY_CHANGED&&team.waiting.get(2).reason==WaitingMessages.Reason.NOT_A_CONTACT,"a group entry names who is still missing and why");
+      check(team.detail().startsWith("1 of 4 have it. Waiting for Omar (not verified), Lina (")&&team.attention()&&team.consequence().contains("can still pass it on"),"a partly delivered group message says it cannot be recalled");
+      check(list.get(1).detail().equals("Sara: this device is offline")&&!list.get(1).attention()&&list.get(1).consequence().equals("Sara has not received it and will not get it."),"a one-to-one entry says why it waits");
+      contact(e,gone,"Sara","","");check(WaitingMessages.list(e).get(1).name.equals("Sara · "+sara.substring(0,8))&&WaitingMessages.list(e).get(2).name.equals("Sara · "+gone.substring(0,8)),"two contacts with one name can be told apart");e.peers.remove(gone);
+      check(WaitingMessages.beginSend(e,one.id,sara,false)&&WaitingMessages.find(e,one.id).waiting.get(0).reason==WaitingMessages.Reason.SENDING,"a send in progress is shown");
+      refused(()->{WaitingMessages.cancel(e,one.id);return null;},"being sent right now","a message on its way out is not taken back");check(WaitingMessages.count(e)==3,"and stays in the list");
+      WaitingMessages.endSend(e,one.id,sara,false);check(WaitingMessages.find(e,one.id).unconfirmed&&WaitingMessages.find(e,one.id).consequence().contains("may already have it"),"a cut-off send is reported as uncertain");
+      // While the removal is being written, a delivery thread must not claim the message.
+      AtomicReference<Boolean> claimed=new AtomicReference<>();Thread[] racing={null};protector.during=()->{protector.during=null;racing[0]=new Thread(()->claimed.set(WaitingMessages.beginSend(e,one.id,sara,false)));racing[0].start();try{racing[0].join(300);}catch(InterruptedException ignored){}};
+      WaitingMessages.cancel(e,one.id);racing[0].join(5000);check(Boolean.FALSE.equals(claimed.get())&&WaitingMessages.find(e,one.id)==null&&e.hidden.contains(e.id+"/"+one.id),"a delivery cannot start while a message is being taken back");
+      refused(()->{WaitingMessages.cancel(e,one.id);return null;},"no longer waiting","taking back twice is refused");refused(()->{WaitingMessages.cancel(e,done.id);return null;},"no longer waiting","a delivered message cannot be taken back");
+      protector.failAfter=0;try{refused(()->{WaitingMessages.cancel(e,old.id);return null;},"encrypt","a failed save is reported");}finally{protector.failAfter=-1;}
+      check(WaitingMessages.find(e,old.id)!=null&&WaitingMessages.beginSend(e,old.id,gone,false),"and leaves the message waiting and sendable");WaitingMessages.endSend(e,old.id,gone,true);
+      protector.failAfter=1;String warning;try{warning=WaitingMessages.cancel(e,shared.id);}finally{protector.failAfter=-1;}
+      check(warning!=null&&warning.contains("backup copy")&&WaitingMessages.find(e,shared.id)==null,"a message that is gone is not reported as still waiting when only the backup failed");
+      check(WaitingMessages.beginSend(e,old.id,gone,false),"a send starts");new Thread(()->{try{Thread.sleep(200);}catch(InterruptedException ignored){}WaitingMessages.endSend(e,old.id,gone,false);}).start();
+      check(WaitingMessages.cancel(e,old.id)==null&&WaitingMessages.find(e,old.id)==null&&e.cancelling.isEmpty(),"taking back waits for a send that is about to end");check(WaitingMessages.list(e).isEmpty()&&e.pending()==0,"nothing is left waiting");
+      later=text(e.id,sara,"before the restart","","Queued");team2=text(e.id,sara,"team before the restart",group,"Queued");e.messages.addAll(Arrays.asList(later,team2));e.save();
+    }
+    try(PeerEngine again=new PeerEngine(root,"x",protector)){check(WaitingMessages.find(again,later.id).consequence().startsWith("Sara has not confirmed receiving it, but it may already")&&WaitingMessages.find(again,team2.id).consequence().startsWith("Nobody in the group has confirmed"),"after a restart the app no longer claims to know that nothing arrived");}
+  }
+  // A member asking for what it is missing also counts as a send in progress, for a moment.
+  static void takenBack(PeerEngine e,String id)throws Exception{for(int i=0;;i++)try{WaitingMessages.cancel(e,id);return;}catch(IOException busy){if(i==100||!busy.getMessage().contains("right now"))throw busy;Thread.sleep(100);}}
+  static boolean waits(PeerEngine e,String text,String to,WaitingMessages.Reason reason){for(WaitingMessages.Item w:WaitingMessages.list(e))if(w.message.text.equals(text))for(WaitingMessages.Recipient r:w.waiting)if(r.id.equals(to)&&r.reason==reason)return true;return false;}
+  // Real devices: what was taken back never arrives, and what one member already had still spreads.
+  static void takeBack(File root)throws Exception {
+    PeerEngine[] all=new PeerEngine[3];
+    try{
+      for(int i=0;i<3;i++){File dir=new File(root,"e"+i);all[i]=new PeerEngine(dir,"E"+i,new TestProtector(dir));all[i].start("127.0.0."+(43+i),47094,47093);}
+      for(PeerEngine x:all)for(int i=0;i<3;i++)if(x!=all[i])x.addAddress("127.0.0."+(43+i)+":47094");
+      for(PeerEngine x:all)for(PeerEngine y:all)if(x!=y)x.verify(y.id,x.pairingCode(y.id));
+      PeerEngine a=all[0],b=all[1],c=all[2];String group=a.createGroup("Team",Arrays.asList(b.id,c.id));until(()->b.groups().size()==1&&c.groups().size()==1,"the group reaches everyone",30);
+      c.goOffline();a.queueLocal(c.id,"taken back");a.queueLocal(c.id,"kept");a.queue(group,"half delivered");
+      until(()->{for(WaitingMessages.Item w:WaitingMessages.list(a))if(w.group()&&w.reached==1)return b.messages(group).size()==1;return false;},"one member receives the group message",30);
+      check(WaitingMessages.list(a).size()==3,"everything waits for the absent device");
+      for(WaitingMessages.Item w:WaitingMessages.list(a))if(!w.message.text.equals("kept"))takenBack(a,w.message.id);
+      c.start("127.0.0.45",47094,47093);until(()->find(c,a.id,m->m.text.equals("kept"))!=null,"the rest is still delivered",40);
+      check(find(c,a.id,m->m.text.equals("taken back"))==null,"a message taken back never arrives");
+      until(()->find(c,group,m->m.text.equals("half delivered"))!=null,"a member who had the group message passes it on, as the app warns",60);
+      check(a.messages(group).isEmpty()&&WaitingMessages.list(a).isEmpty()&&find(c,a.id,m->m.text.equals("taken back"))==null,"and it does not come back to the sender");
+      // C has left the group but the owner is away, so B still writes to it there and C refuses.
+      a.goOffline();c.deleteConversation(group);b.queue(group,"refused by C");b.queue(c.id,"direct after a refused one");
+      until(()->find(c,b.id,m->m.text.equals("direct after a refused one"))!=null,"a refused group message does not hold back direct ones",20);
+      until(()->waits(b,"refused by C",c.id,WaitingMessages.Reason.REFUSED),"and the list says it was not accepted",20);
+      for(int i=0;i<8;i++)b.queue(group,"refused too "+i);b.queue(c.id,"direct after many");
+      until(()->find(c,b.id,m->m.text.equals("direct after many"))!=null,"direct messages pass a long refused queue",20);
+      c.revoke(b.id);b.queue(c.id,"not verified back");until(()->waits(b,"not verified back",c.id,WaitingMessages.Reason.NOT_VERIFIED_BY_THEM),"a contact who has not verified this device is named as the cause",20);
+    }finally{for(PeerEngine e:all)if(e!=null)e.close();}
   }
 
   // A view opened at an old result reads a slice, which must equal the same slice of the full list.

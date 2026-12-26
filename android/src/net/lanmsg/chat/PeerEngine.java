@@ -196,7 +196,7 @@ public final class PeerEngine implements Closeable {
     } else {id=UUID.randomUUID().toString();name=cleanName(defaultName);}
     try{identity=new SecureIdentity(directory,id,protector);}catch(Exception e){throw new IOException("Could not open protected device identity",e);}
     loadDirect();
-    purgeExpired();
+    purgeExpired();for(Message m:messages)if(m.from.equals(id)&&m.status.equals("Queued"))fromEarlierRun.add(m.id);
     VoiceDrafts.reconcile(this);
     save();save();
   }
@@ -725,27 +725,44 @@ public final class PeerEngine implements Closeable {
       // says someone else -- see PLAN-GROUP-OWNERSHIP-TRANSFER.md for why the new owner can't take
       // over delivery to a still-lagging member instead.
       if(!((g.owner.equals(id)||pendingOwnershipHandoff(g.id))&&Arrays.asList(g.members).contains(p.id)&&acked<g.membersVersion))continue;
+      boolean[] sent={false};
       try(Socket s=connect(p.host,p.port)){
         String fingerprint=SecureIdentity.remote((SSLSocket)s);if(!trusted(p.id,fingerprint))return;write(s,hello());String[] h=read(s).split("\t",-1);if(!validHello(h)||!h[2].equals(p.id)||!read(s).equals("LM4\tREADY"))return;
         int sentVersion=g.membersVersion;boolean neverAcked=acked<0;
         if(neverAcked){
           String wire="LM4\tGROUP\t"+g.id+"\t"+g.owner+"\t"+enc(g.name)+"\t"+String.join(",",g.members)+(sentVersion>0?"\t"+sentVersion:"");
-          write(s,wire);if(!read(s).equals("LM4\tGROUPACK\t"+g.id)||!trusted(p.id,fingerprint))return;
+          write(s,wire);sent[0]=true;if(!read(s).equals("LM4\tGROUPACK\t"+g.id)||!trusted(p.id,fingerprint))return;
         }else{
           String ownerField=g.everTransferredOwnership?"\t"+g.owner:"";
-          write(s,"LM4\tMEMBERSUPDATE\t"+g.id+"\t"+sentVersion+"\t"+String.join(",",g.members)+ownerField);
+          write(s,"LM4\tMEMBERSUPDATE\t"+g.id+"\t"+sentVersion+"\t"+String.join(",",g.members)+ownerField);sent[0]=true;
           if(!read(s).equals("LM4\tMEMBERSUPDATEACK\t"+g.id+"\t"+sentVersion)||!trusted(p.id,fingerprint))return;
         }
-        synchronized(this){HashMap<String,Integer> m=memberAcked.get(g.id);if(m==null){m=new HashMap<>();memberAcked.put(g.id,m);}Integer old=m.get(p.id);m.put(p.id,sentVersion);try{save();}catch(IOException e){if(old!=null)m.put(p.id,old);else m.remove(p.id);throw e;}}
+        sent[0]=false;synchronized(this){HashMap<String,Integer> m=memberAcked.get(g.id);if(m==null){m=new HashMap<>();memberAcked.put(g.id,m);}Integer old=m.get(p.id);m.put(p.id,sentVersion);try{save();}catch(IOException e){if(old!=null)m.put(p.id,old);else m.remove(p.id);throw e;}}
         GroupSync.checkOwnershipHandoffConvergence(this,g.id);
-      }catch(Exception e){return;}
+      }catch(java.net.SocketTimeoutException e){return;}
+      catch(Exception e){if(!sent[0])return;} // An invitation it does not accept must not hold back messages.
     }
-    ArrayList<Message> queued=new ArrayList<>();synchronized(this){for(Message m:messages)if(m.to.equals(p.id)&&m.status.equals("Queued"))queued.add(m);}
-    for(Message m:queued)try(Socket s=connect(p.host,p.port)){String fingerprint=SecureIdentity.remote((SSLSocket)s);if(!trusted(p.id,fingerprint))return;write(s,hello());String[] h=read(s).split("\t",-1);if(!validHello(h)||!h[2].equals(p.id))return;recordCertificate(h[2],fingerprint,SecureIdentity.remotePublicKey((SSLSocket)s));if(!read(s).equals("LM4\tREADY")||!trusted(p.id,fingerprint))return;
-      boolean exists;synchronized(this){exists=messages.contains(m);}if(!exists)continue;
+    ArrayList<Message> queued=new ArrayList<>();synchronized(this){for(Message m:messages)if(m.to.equals(p.id)&&m.status.equals("Queued"))queued.add(m);
+      // What was refused before goes last, longest ago first, and one refusal in a group ends that group for this pass,
+      // so a long queue for a group the other side has left costs one connection and not hundreds.
+      queued.sort(Comparator.comparing(m->refused.getOrDefault(m.id+"/"+m.to,0L)));}
+    HashSet<String> closedGroups=new HashSet<>();
+    for(Message m:queued){if(closedGroups.contains(m.groupId))continue;boolean[] answered={false};try(Socket s=connect(p.host,p.port)){String fingerprint=SecureIdentity.remote((SSLSocket)s);if(!trusted(p.id,fingerprint))return;write(s,hello());String[] h=read(s).split("\t",-1);if(!validHello(h)||!h[2].equals(p.id))return;recordCertificate(h[2],fingerprint,SecureIdentity.remotePublicKey((SSLSocket)s));if(!WaitingMessages.ready(this,p.id,read(s))||!trusted(p.id,fingerprint))return;
+      if(!WaitingMessages.beginSend(this,m.id,m.to,false))continue;boolean confirmed=false;
+      try{
       write(s,"LM4\t"+(m.fileName.isEmpty()?"MSG":"OFFER")+"\t"+m.id+"\t"+id+"\t"+m.to+"\t"+enc(name)+"\t"+m.time+"\t"+enc(m.text)+"\t"+m.groupId+"\t"+enc(m.fileName)+"\t"+m.fileSize+"\t"+m.fileHash+(m.groupId.isEmpty()?"":"\t"+m.signature));
+      answered[0]=true;
       // Data moves only after the receiver requests FETCH.
-      String ack=read(s);if(!ack.equals("LM4\tACK\t"+m.id+"\t"+p.id)||!trusted(p.id,fingerprint))return;synchronized(this){if(!messages.contains(m))continue;m.status="Delivered";try{save();}catch(IOException e){m.status="Queued";throw e;}}notifyChanged();}catch(Exception e){return;}
+      String ack=read(s);if(!ack.equals("LM4\tACK\t"+m.id+"\t"+p.id)||!trusted(p.id,fingerprint))return;answered[0]=false;synchronized(this){if(!messages.contains(m))continue;m.status="Delivered";try{save();confirmed=true;}catch(IOException e){m.status="Queued";throw e;}}
+      }finally{WaitingMessages.endSend(this,m.id,m.to,confirmed);}
+      notifyChanged();
+      }catch(java.net.SocketTimeoutException e){return;}
+      catch(Exception e){
+        // The other side closes the connection on a message it does not accept, such as one for a
+        // group it has left. That message keeps waiting; it must not hold back everything behind it.
+        // A connection lost at that moment looks the same; then the next attempt fails to connect.
+        if(!answered[0])return;WaitingMessages.refused(this,m.id,m.to);if(!m.groupId.isEmpty())closedGroups.add(m.groupId);
+      }}
     ArrayList<Message> toConfirm=new ArrayList<>();synchronized(this){for(Message m:messages)if(m.to.equals(id)&&m.from.equals(p.id)&&m.status.equals("Read"))toConfirm.add(m);}
     for(Message m:toConfirm)try(Socket s=connect(p.host,p.port)){String fingerprint=SecureIdentity.remote((SSLSocket)s);if(!trusted(p.id,fingerprint))return;write(s,hello());String[] h=read(s).split("\t",-1);if(!validHello(h)||!h[2].equals(p.id))return;recordCertificate(h[2],fingerprint,SecureIdentity.remotePublicKey((SSLSocket)s));if(!read(s).equals("LM4\tREADY")||!trusted(p.id,fingerprint))return;
       write(s,"LM4\tSEEN\t"+m.id+"\t"+id);
@@ -931,6 +948,17 @@ public final class PeerEngine implements Closeable {
 
   final LinkedHashMap<String,Group> groups=new LinkedHashMap<>();
   final HashSet<String> hidden=new HashSet<>();
+  // Message id and recipient of each send in progress, and of each one that left without an answer.
+  // Guarded by this engine; see WaitingMessages.
+  final ArrayList<String> sendingNow=new ArrayList<>();final HashSet<String> unconfirmed=new HashSet<>();
+  // What the other side last answered: a message it closed the connection on, and contacts who
+  // still have to verify this device. Both only explain a wait; every message is still retried.
+  // The number is the order of the last refusal, so that retries take turns.
+  final HashMap<String,Long> refused=new HashMap<>();long refusals;final HashSet<String> notVerifiedByThem=new HashSet<>();
+  // Messages being taken back: no new send of them may start.
+  final HashSet<String> cancelling=new HashSet<>();
+  // Messages that were already waiting when the app started.
+  final HashSet<String> fromEarlierRun=new HashSet<>();
   // Peer ids we've deleted and still owe a FORGET notice; groups we've left, keyed by the owner
   // id we still owe a LEAVE notice to (captured before the local group record is dropped).
   final HashSet<String> forgotten=new HashSet<>();
@@ -1026,8 +1054,8 @@ public final class PeerEngine implements Closeable {
     messages.removeAll(removed);try{save();}catch(IOException e){messages.clear();messages.addAll(old);hidden.clear();hidden.addAll(oldHidden);throw e;}save();
     for(Message m:removed)if(!m.fileName.isEmpty())TransferManager.deleteTransfer(this,m);notifyChanged();
   }
-  /** Removes one message from this device only. A queued send to anyone who has not received it yet
-   * is cancelled; other devices keep their copies. The id stays hidden so a retransmission or a
+  /** Removes one message from this device only. This device stops sending it, but other devices keep
+   * their copies and group members can pass theirs on. The id stays hidden so a retransmission or a
    * group sync cannot bring it back. */
   public synchronized void deleteMessage(String from,String messageId)throws IOException {
     ArrayList<Message> removed=new ArrayList<>();for(Message m:messages)if(m.from.equals(from)&&m.id.equals(messageId))removed.add(m);

@@ -1,3 +1,27 @@
+2026-12-26 +02:00 Claude — RELEASE 3.3 WINDOWS AND ANDROID: QUEUED MESSAGES LIST, DELIVERY FIX.
+Implemented: a list of every message somebody has not received (who, why; take back to edit, delete,
+delete all) in windows/WaitingMessages.cs, ChatWindowWaiting.cs and android WaitingMessages.java,
+WaitingUi.java. One message the other side refuses no longer holds back later messages to that contact,
+one-to-one ones included; refused ones go last and take turns, one refusal per group in each pass.
+Honest delete wording for groups. Voice sends clear only their own words. Android goes to the
+end of a chat at once instead of gliding, so one ending in a picture opens at its end. LM4, LMSTORE4, verification rules and key unchanged.
+Reviewed three times with Codex (Astra); its open findings about 3.2 are in REVIEW-3.2-FINDINGS.md and
+wait for the user's choice. Do not fix them before that.
+Verified on the final code: 20 two-engine suites, 3.2 against 3.3 included; message tools 97 (C#) and
+112 (Java); handshake security 11; delivery pacing 28; summaries; Windows UI full test, and gallery 70,
+the gallery also on the shipped files; Android UI tools 64 on the API 36 emulator; Linux compile 0/0.
+Skipped: one Windows UI step, because the user's own app held port 43872. Two checks that depended on
+timing were corrected (voice_drafts.py, ownership_transfer.py).
+Not run: physical phone, real call/camera, second Windows computer, Linux runtime (compiled only).
+Not installed anywhere and not pushed. The user's running app and its data were not touched.
+Outputs: ../outputs/new/LAN-Messenger-3.3 (Windows ZIP and folder, APK, source ZIP, notes, SHA256SUMS-3.3.txt).
+Release 3.2 is still in ../outputs/new because the user is running the app from that folder: move it to
+../outputs/old once it is closed. Evidence: ../outputs/.build/suites-3.3 and ui-tools-3.3-final.
+Next: the user tries 3.3, picks from REVIEW-3.2-FINDINGS.md, and says when to push.
+Commands (from source): as for 3.2 below. The full exchange run also needs version_interop, with
+LANMSG_OLD_CSHARP and LANMSG_OLD_JAVA pointing at engines built from the previous release. The emulator
+check needs a clean install each time: uninstall net.lanmsg.chat and net.lanmsg.uitools there first.
+
 2026-12-26 +02:00 Claude — RELEASE 3.2 WINDOWS AND ANDROID BUILT AND TESTED LOCALLY.
 Implemented (PLAN-RELEASE-3.2.md): new Windows window and themes; Android themes; on both, reply,
 forward, search, delete for me, pin, mute, previews; Windows drop/paste; Android incoming share.

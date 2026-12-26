@@ -77,7 +77,7 @@ public sealed partial class PeerEngine : IDisposable
         if(File.Exists(file)||File.Exists(file+".bak")){try{Load(file);}catch{try{Load(file+".bak");}catch{throw new IOException("Saved data could not be read. Keep the data folder for recovery.");}}}
         else{Id=Guid.NewGuid().ToString();Name=CleanName(defaultName);}
         identity=new SecureIdentity(directory,Id,protector);
-        PurgeExpired();
+        PurgeExpired();fromEarlierRun.UnionWith(messages.Where(m=>m.From==Id&&m.Status=="Queued").Select(m=>m.Id));
         ReconcileVoiceDrafts();
         ReconcileFolderSources();
         // Two encrypted saves replace the legacy plaintext primary and backup without losing data.
@@ -470,11 +470,12 @@ public sealed partial class PeerEngine : IDisposable
         var known=new HashSet<string>(knownIdsCsv.Length>0?knownIdsCsv.Split(','):Array.Empty<string>());
         Message[] offer;
         lock(gate)offer=AllowedGroup(group,peerId)?messages.Where(m=>m.GroupId==group&&m.Signature.Length>0&&Now<=m.Time+GroupTtlMs&&!known.Contains(m.Id)).GroupBy(m=>m.Id).Select(g=>g.First()).ToArray():Array.Empty<Message>();
-        foreach(var m in offer)try{
+        foreach(var m in offer){bool mine=m.From==Id;if(mine&&!BeginSend(m.Id,peerId,true))continue;
+        try{
             await Write(tls,$"LM4\tMETA\t{m.Id}\t{group}\t{m.From}\t{Enc(DisplayName(m.From))}\t{m.Time}\t{Enc(m.Text)}\t{Enc(m.FileName)}\t{m.FileSize}\t{m.FileHash}\t{m.Signature}");
             // Bytes are sent only in response to FETCH.
             if(await Read(tls)!="LM4\tRELAYACK\t"+m.Id)return;
-        }catch{return;}
+        }catch{return;}finally{if(mine)EndSend(m.Id,peerId,false);}}
         try{await Write(tls,"LM4\tSYNCDONE");}catch{}
     }
     void MarkSeen(string messageId,string readerId){lock(gate)if(!messages.Any(x=>x.Id==messageId&&x.From==Id&&x.To==readerId&&x.Status!="Seen"))return;using(WriteState()){int i=messages.FindIndex(x=>x.Id==messageId&&x.From==Id&&x.To==readerId&&x.Status!="Seen");if(i<0)return;var old=messages[i];messages[i]=old with{Status="Seen"};try{Save();}catch{messages[i]=old;throw;}}}
@@ -505,30 +506,44 @@ public sealed partial class PeerEngine : IDisposable
         // also keep pushing this group's (already-decided) snapshot even though Group.Owner now
         // correctly says someone else — see PLAN-GROUP-OWNERSHIP-TRANSFER.md for why the new owner
         // can't take over delivery to a still-lagging member instead.
-        foreach(var group in Groups.Where(g=>(g.Owner==Id||PendingOwnershipHandoff(g.Id))&&g.Members.Contains(peer.Id)&&MemberAckedVersion(g.Id,peer.Id)<g.MembersVersion))
+        foreach(var group in Groups.Where(g=>(g.Owner==Id||PendingOwnershipHandoff(g.Id))&&g.Members.Contains(peer.Id)&&MemberAckedVersion(g.Id,peer.Id)<g.MembersVersion)){bool sent=false;
         try{using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fp=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fp))return;await Write(tls,Hello());var hello=(await Read(tls)).Split('\t');if(!ValidHello(hello)||hello[2]!=peer.Id||await Read(tls)!="LM4\tREADY")return;
             var sentVersion=group.MembersVersion;var neverAcked=MemberAckedVersion(group.Id,peer.Id)<0;
             if(neverAcked){
                 var wire=$"LM4\tGROUP\t{group.Id}\t{group.Owner}\t{Enc(group.Name)}\t{string.Join(",",group.Members)}"+(sentVersion>0?$"\t{sentVersion}":"");
-                await Write(tls,wire);
+                await Write(tls,wire);sent=true;
                 if(await Read(tls)!="LM4\tGROUPACK\t"+group.Id||!Trusted(peer.Id,fp))return;
             }else{
                 var ownerField=group.EverTransferredOwnership?$"\t{group.Owner}":"";
-                await Write(tls,$"LM4\tMEMBERSUPDATE\t{group.Id}\t{sentVersion}\t{string.Join(",",group.Members)}{ownerField}");
+                await Write(tls,$"LM4\tMEMBERSUPDATE\t{group.Id}\t{sentVersion}\t{string.Join(",",group.Members)}{ownerField}");sent=true;
                 if(await Read(tls)!=$"LM4\tMEMBERSUPDATEACK\t{group.Id}\t{sentVersion}"||!Trusted(peer.Id,fp))return;
             }
+            sent=false;
             using(WriteState()){if(!memberAcked.TryGetValue(group.Id,out var m))memberAcked[group.Id]=m=[];var had=m.TryGetValue(peer.Id,out var old);m[peer.Id]=sentVersion;try{Save();}catch{if(had)m[peer.Id]=old;else m.Remove(peer.Id);throw;}}
             CheckOwnershipHandoffConvergence(group.Id);
-        }catch{return;}
-        Message[] queued;lock(gate)queued=messages.Where(m=>m.To==peer.Id&&m.Status=="Queued").ToArray();
-        foreach(var m in queued)try{using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fingerprint=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fingerprint))return;
-        await Write(tls,Hello());var h=(await Read(tls)).Split('\t');if(!ValidHello(h)||h[2]!=peer.Id)return;RecordCertificate(h[2],fingerprint,SecureIdentity.RemotePublicKey(tls));if(await Read(tls)!="LM4\tREADY"||!Trusted(peer.Id,fingerprint))return;
-        bool exists;lock(gate)exists=messages.Any(x=>x.Id==m.Id&&x.To==m.To);if(!exists)continue;
+        }catch(IOException)when(sent){} // An invitation it does not accept must not hold back messages.
+        catch{return;}}
+        // What was refused before goes last, longest ago first, and one refusal in a group ends that group for this pass,
+        // so a long queue for a group the other side has left costs one connection and not hundreds.
+        Message[] queued;lock(gate)queued=messages.Where(m=>m.To==peer.Id&&m.Status=="Queued").OrderBy(m=>refused.GetValueOrDefault((m.Id,m.To))).ToArray();
+        var closedGroups=new HashSet<string>();
+        foreach(var m in queued){if(closedGroups.Contains(m.GroupId))continue;bool answered=false;try{using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fingerprint=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fingerprint))return;
+        await Write(tls,Hello());var h=(await Read(tls)).Split('\t');if(!ValidHello(h)||h[2]!=peer.Id)return;RecordCertificate(h[2],fingerprint,SecureIdentity.RemotePublicKey(tls));if(!Ready(peer.Id,await Read(tls))||!Trusted(peer.Id,fingerprint))return;
+        if(!BeginSend(m.Id,m.To))continue;bool confirmed=false;
+        try{
         var wire=$"LM4\t{(m.FileName.Length>0?"OFFER":"MSG")}\t{m.Id}\t{Id}\t{m.To}\t{Enc(Name)}\t{m.Time}\t{Enc(m.Text)}\t{m.GroupId}\t{Enc(m.FileName)}\t{m.FileSize}\t{m.FileHash}"+(m.GroupId.Length>0?$"\t{m.Signature}":"");
-        await Write(tls,wire);
+        await Write(tls,wire);answered=true;
         // Bytes are sent only in response to FETCH.
         if(await Read(tls)!=$"LM4\tACK\t{m.Id}\t{peer.Id}"||!Trusted(peer.Id,fingerprint))return;
-        using(WriteState()){int i=messages.FindIndex(x=>x.Id==m.Id&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Delivered"};try{Save();}catch{messages[i]=old;throw;}}Notify();}catch{return;}
+        answered=false;
+        using(WriteState()){int i=messages.FindIndex(x=>x.Id==m.Id&&x.To==m.To);if(i<0)continue;var old=messages[i];messages[i]=old with{Status="Delivered"};try{Save();confirmed=true;}catch{messages[i]=old;throw;}}
+        }finally{EndSend(m.Id,m.To,confirmed);}
+        Notify();}
+        // The other side closes the connection on a message it does not accept, such as one for a
+        // group it has left. That message keeps waiting; it must not hold back everything behind it.
+        // A connection lost at that moment looks the same; then the next attempt fails to connect.
+        catch(IOException)when(answered){lock(gate)refused[(m.Id,m.To)]=++refusals;if(m.GroupId.Length>0)closedGroups.Add(m.GroupId);}
+        catch{return;}}
         Message[] toConfirm;lock(gate)toConfirm=messages.Where(m=>m.To==Id&&m.From==peer.Id&&m.Status=="Read").ToArray();
         foreach(var m in toConfirm)try{
         using var c=await Connect(peer.Host,peer.Port);using var tls=identity.Wrap(c.GetStream());await identity.Authenticate(tls,false);var fingerprint=SecureIdentity.Remote(tls);if(!Trusted(peer.Id,fingerprint))return;

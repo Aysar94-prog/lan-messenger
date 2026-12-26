@@ -29,6 +29,7 @@ sealed partial class ChatWindow
             var saved=engine.SavedDestination(m);if(saved.Length>0)Add("Show in folder",()=>ShowInFolder(saved));
         }
         if(messageMenu.Items.Count>0)messageMenu.Items.Add(new ToolStripSeparator());
+        if(m.From==engine.Id&&m.Status.StartsWith("Queued",StringComparison.Ordinal)&&m.FileName.Length==0)Add("Take back to edit",()=>{if(engine.Waiting(m.Id) is {} item)TakeBack(item,this);else Render();});
         Add("Delete for me…",()=>DeleteMessageConfirm(m));
     }
     void CopyText(string text){try{Clipboard.SetText(text.Replace("\r\n","\n").Replace("\n","\r\n"));}catch(ExternalException){MessageBox.Show(this,"Another program is using the clipboard. Try again.","Copy");}}
@@ -40,8 +41,10 @@ sealed partial class ChatWindow
     static void ShowInFolder(string path){var start=new System.Diagnostics.ProcessStartInfo("explorer.exe"){UseShellExecute=false};start.Arguments="/select,\""+path+"\"";System.Diagnostics.Process.Start(start)?.Dispose();}
     void DeleteMessageConfirm(PeerEngine.Message m)
     {
-        bool waiting=m.From==engine.Id&&m.Status.StartsWith("Queued",StringComparison.Ordinal);
-        if(MessageBox.Show(this,(waiting?"Delete this message? It will not be sent to anyone who has not received it yet.":"Delete this message on this device? Other devices keep their copies.")+(m.FileName.Length>0&&PeerEngine.CanForward(m)?"\n\nFiles you saved elsewhere stay where they are.":""),"Delete message",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+        var waiting=m.From==engine.Id?engine.Waiting(m.Id):null;
+        if(MessageBox.Show(this,(waiting!=null?"Delete this message? "+waiting.Consequence:"Delete this message on this device? Other devices keep their copies.")+(m.FileName.Length>0&&PeerEngine.CanForward(m)?"\n\nFiles you saved elsewhere stay where they are.":""),"Delete message",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+        // Taking back a message that is still waiting refuses while it is on its way out.
+        if(waiting!=null&&engine.Waiting(m.Id)!=null){if(activePlayerKey=="msg:"+m.From+"/"+m.Id)StopActivePlayer();CancelWaitingNow([m.Id],this);return;}
         DeleteMessageNow(m);
     }
     void DeleteMessageNow(PeerEngine.Message m)
@@ -64,8 +67,13 @@ sealed partial class ChatWindow
     }
     void StartReply(PeerEngine.Message m)
     {
-        replyQuote=MessageText.QuoteLine(m.From==engine.Id?engine.Name:engine.DisplayName(m.From),m);
-        replyLabel.Text=replyQuote[2..];replyLabel.BackColor=Theme.Soft;replyLabel.ForeColor=Theme.OnSoft;replyLabel.RightToLeft=MessageText.IsRightToLeft(MessageText.Excerpt(m))?RightToLeft.Yes:RightToLeft.No;
+        ShowReply(MessageText.QuoteLine(m.From==engine.Id?engine.Name:engine.DisplayName(m.From),m));
+    }
+    void ShowReply(string quote)
+    {
+        // The words after "> Name: " decide the direction, not the name.
+        replyQuote=quote;int words=quote.IndexOf(": ",StringComparison.Ordinal);
+        replyLabel.Text=replyQuote[2..];replyLabel.BackColor=Theme.Soft;replyLabel.ForeColor=Theme.OnSoft;replyLabel.RightToLeft=MessageText.IsRightToLeft(words<0?quote:quote[(words+2)..])?RightToLeft.Yes:RightToLeft.No;
         replyBar.Visible=true;replyRow.Height=S(48);composer.MaxLength=MessageText.MaxLength-replyQuote.Length-1;composer.Focus();
     }
     void CancelReply(){replyQuote="";replyBar.Visible=false;replyRow.Height=0;composer.MaxLength=MessageText.MaxLength;}
@@ -171,7 +179,7 @@ sealed partial class ChatWindow
         void Item(ContextMenuStrip menu,string text,Action action)=>menu.Items.Add(new ToolStripMenuItem(text,null,(_,_)=>action()));
         Item(appMenu,"Change name…",ChangeName);Item(appMenu,"Change picture…",async()=>await ChangeAvatar());appMenu.Items.Add(new ToolStripSeparator());
         scan=new("Look for devices",null,async(_,_)=>{if(!engine.Running)return;await engine.Announce();Render();});add=new("Add device by IP…",null,async(_,_)=>{if(engine.Running)await AddAddress();});
-        appMenu.Items.Add(scan);appMenu.Items.Add(add);Item(appMenu,"Call permissions…",ShowPermissionsMenu);
+        appMenu.Items.Add(scan);appMenu.Items.Add(add);Item(appMenu,"Call permissions…",ShowPermissionsMenu);appMenu.Items.Add(waitingItem);BuildWaiting();
         var theme=new ToolStripMenuItem("Theme");foreach(var mode in Enum.GetValues<ThemeMode>()){var choice=new ToolStripMenuItem(mode==ThemeMode.System?"Same as Windows":mode.ToString(),null,(_,_)=>SetTheme(mode)){Tag=mode};theme.DropDownItems.Add(choice);}
         theme.DropDownOpening+=(_,_)=>{foreach(ToolStripMenuItem item in theme.DropDownItems)item.Checked=item.Tag is ThemeMode mode&&mode==preferences.Theme;};
         appMenu.Items.Add(theme);appMenu.Items.Add(new ToolStripSeparator());Item(appMenu,"About",ShowAbout);Item(appMenu,"Delete app data…",DeleteAllDataConfirm);

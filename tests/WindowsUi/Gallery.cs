@@ -14,7 +14,8 @@ static class Gallery
   var type=Assembly.Load("LanMessenger").GetType("LanMessenger.ChatWindow")!;
   using var form=(Form)Activator.CreateInstance(type,new object?[]{root,new TestProtector(root)})!;
   T Get<T>(string name)=>(T)type.GetField(name,Any)!.GetValue(form)!;
-  object? Call(string name,params object?[] values)=>type.GetMethod(name,Any)!.Invoke(form,values);
+  void Set(string name,object? value)=>type.GetField(name,Any)!.SetValue(form,value);
+ object? Call(string name,params object?[] values)=>type.GetMethod(name,Any)!.Invoke(form,values);
   Console.WriteLine("Screenshots: "+root);var clock=System.Diagnostics.Stopwatch.StartNew();
   double last=0;void Slow(string label){var now=clock.Elapsed.TotalSeconds;if(now-last>1)Console.WriteLine($"{now-last,6:F1}s until: {label}");last=now;}
   int checks=0;void Check(bool value,string label){Slow(label);if(!value)throw new Exception("FAIL: "+label);checks++;}
@@ -107,14 +108,26 @@ static class Gallery
     form.Size=form.MinimumSize;Call("Render");await Task.Delay(100);Check(!feed.HorizontalScroll.Visible,"minimum size fits: client "+feed.ClientSize+" display "+feed.DisplayRectangle+" "+string.Join(" ",feed.Controls.Cast<Control>().Select(c=>c.GetType().Name+c.Bounds)));Shot("group-dark-compact");
     Call("SetTheme",Enum.Parse(modes,"Light"));Call("OpenConversation",room.Id);Check(Prop(contacts.SelectedItem!,"Id")==room.Id,"list highlights the open conversation");Shot("unverified-light-compact");
     Check(!Get<Button>("send").Enabled&&Get<Button>("verify").Visible&&composer.Enabled,"unverified contact offers verification and blocks sending");
+    // Queued messages: listed with who they wait for, and taken back into the message box.
+    engine.Queue(room.Id,"> Meeting room PC: Is the projector on?\nPlease switch it off after the meeting");engine.QueueFile(room.Id,"","Agenda.pdf",[1,2,3]);var toTeam=Guid.NewGuid().ToString();
+    lock(gate)store.AddRange([new(toTeam,engine.Id,sara.Id,"الاجتماع تأجل إلى الغد",now+4000,"Delivered",groupId),new(toTeam,engine.Id,room.Id,"الاجتماع تأجل إلى الغد",now+4000,"Queued",groupId)]);typeof(PeerEngine).GetMethod("InvalidateMessagePages",Any)!.Invoke(engine,null);Call("Render");
+    Check(Get<Label>("status").Text.EndsWith($"{engine.WaitingCount} queued")&&Get<Label>("status").Cursor==Cursors.Hand&&engine.WaitingCount>=3,"the footer counts queued messages and can be clicked, saw "+Get<Label>("status").Text);
     foreach(var theme in new[]{"Light","Dark"}){
      Call("SetTheme",Enum.Parse(modes,theme));Call("OpenConversation",groupId);var end="-"+theme.ToLowerInvariant();
      Dialog("dialog-members"+end,()=>Call("ShowMembers"));Dialog("dialog-new-group"+end,()=>Call("CreateGroup"));Dialog("dialog-about"+end,()=>Call("ShowAbout"));Dialog("dialog-permissions"+end,()=>Call("ShowPermissionsMenu"));Dialog("dialog-masters"+end,()=>Call("ShowPermissionDevices",true));
-     Dialog("dialog-add"+end,()=>Call("AddAddress"));Dialog("dialog-name"+end,()=>Call("ChangeName"));Dialog("dialog-clear"+end,()=>Call("ClearChat"));Dialog("dialog-forward"+end,()=>Call("ForwardMessage",engine.Messages(sara.Id).First(m=>m.Text.Contains("https"))));
+     Dialog("dialog-add"+end,()=>Call("AddAddress"));Dialog("dialog-name"+end,()=>Call("ChangeName"));Dialog("dialog-clear"+end,()=>Call("ClearChat"));Dialog("dialog-queued"+end,()=>Call("ShowWaiting"));Dialog("dialog-forward"+end,()=>Call("ForwardMessage",engine.Messages(sara.Id).First(m=>m.Text.Contains("https"))));
      Call("OpenConversation",room.Id);Dialog("dialog-verify"+end,()=>Call("VerifyDevice"));
     }
+    Call("OpenConversation",sara.Id);var projector=engine.WaitingMessages().First(w=>w.Message.Text.Contains("switch it off"));
+    Check(projector.Conversation==room.Id&&projector.Detail=="Meeting room PC: not verified","a queued message names its recipient, saw "+projector.Detail);
+    Check((bool)Call("TakeBackNow",projector,form)!&&Prop(contacts.SelectedItem!,"Id")==room.Id&&composer.Text=="Please switch it off after the meeting"&&Get<string>("replyQuote")=="> Meeting room PC: Is the projector on?"&&engine.Waiting(projector.Message.Id)==null&&!All(feed).Any(c=>c.Text.StartsWith("Please switch")),"taking back returns the words and the quote to that chat");
+    engine.Queue(room.Id,"second line");var second=engine.WaitingMessages().First(w=>w.Message.Text=="second line");string? Blocked()=>(string?)Call("TakeBackProblem",second);
+  Check(Blocked()?.Contains("unsent reply")==true,"an unsent reply is not mixed with a message taken back");Call("CancelReply");Set("sendBusy",true);Check(Blocked()?.Contains("still being prepared")==true,"nothing is taken back while a send is being prepared");Set("sendBusy",false);
+  Set("pendingAttachmentPath","x");Check(Blocked()?.Contains("unsent file")==true,"an unsent file does not get these words as its caption");Set("pendingAttachmentPath",null);Check(Blocked()==null,"and an empty message box is free");
+  composer.Text="started";Call("TakeBackNow",engine.WaitingMessages().First(w=>w.Message.Text=="second line"),form);Check(composer.Text=="started\r\nsecond line","text already started is kept");composer.Clear();
+    Check((bool)Call("CancelWaitingNow",engine.WaitingMessages().Select(w=>w.Message.Id).ToArray(),form)!&&engine.WaitingCount==0&&!Get<Label>("status").Text.Contains("queued"),"deleting all empties the queue");Dialog("dialog-queued-empty",()=>Call("ShowWaiting"));
     form.Size=new(1120,780);Call("OpenConversation",(object?)null);Shot("welcome-light-again");
-    Console.WriteLine($"PASS: 3.2 window, {checks} checks");
+    Console.WriteLine($"PASS: window gallery, {checks} checks");
    }catch(Exception e){Console.Error.WriteLine(e is TargetInvocationException t?t.InnerException:e);try{Shot("failure");}catch{}Environment.ExitCode=1;}
    finally{foreach(var o in others)o.Dispose();type.GetField("exiting",Any)!.SetValue(form,true);form.Close();Application.ExitThread();}
   };

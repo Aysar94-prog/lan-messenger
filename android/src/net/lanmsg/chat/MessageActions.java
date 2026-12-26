@@ -37,6 +37,7 @@ final class MessageActions {
       if(!file||local)items.add("Share");
       if(local)items.add("Save");
     }
+    if(!file&&m.from.equals(e.id)&&m.status.startsWith("Queued"))items.add("Take back to edit");
     items.add("Delete for me");
     popup.setOnMenuItemClickListener(item->{
       String title=item.getTitle().toString();
@@ -46,6 +47,7 @@ final class MessageActions {
       else if(title.equals("Forward"))forward(activity,e,m);
       else if(title.equals("Share"))share(activity,e,m);
       else if(title.equals("Save"))AttachmentFlow.exportFile(activity,m);
+      else if(title.equals("Take back to edit"))takeBack(activity,e,m);
       else if(title.equals("Delete for me"))confirmDelete(activity,e,m,call);
       return true;
     });
@@ -116,10 +118,18 @@ final class MessageActions {
   }
   private static void send(MainActivity activity,Intent intent){try{activity.startActivity(Intent.createChooser(intent,"Share"));}catch(Exception error){activity.problem(error);}}
 
+  private static void takeBack(MainActivity activity,PeerEngine e,PeerEngine.Message m){
+    WaitingMessages.Item item=WaitingMessages.find(e,m.id);if(item==null){activity.lastSignature="";activity.render();return;}
+    if(item.reached==0&&!item.unconfirmed&&!item.earlier){WaitingUi.takeBack(activity,e,item,null);return;}
+    new AlertDialog.Builder(activity).setTitle("Take back this message?").setMessage(item.consequence()).setNegativeButton("Cancel",null).setPositiveButton("Take back",(dialog,which)->WaitingUi.takeBack(activity,e,item,null)).show();
+  }
   private static void confirmDelete(MainActivity activity,PeerEngine e,PeerEngine.Message m,boolean call){
-    String detail=call?"This removes the entry from this device only."
-      :"This removes the message from this device only. Other devices keep their copies"+(m.status.startsWith("Queued")?", and anyone who has not received it yet will not get it.":".")+(e.savedDestination(m).isEmpty()?"":" The file you saved stays where it is.");
+    WaitingMessages.Item waiting=m.from.equals(e.id)?WaitingMessages.find(e,m.id):null;
+    String detail=waiting!=null?waiting.consequence()+(e.savedDestination(m).isEmpty()?"":" The file you saved stays where it is."):call?"This removes the entry from this device only."
+      :"This removes the message from this device only. Other devices keep their copies."+(e.savedDestination(m).isEmpty()?"":" The file you saved stays where it is.");
     new AlertDialog.Builder(activity).setTitle("Delete for me?").setMessage(detail).setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)->{
+      // Taking back a message that is still waiting refuses while it is on its way out.
+      if(waiting!=null&&WaitingMessages.find(e,m.id)!=null){WaitingUi.cancel(activity,e,Collections.singletonList(waiting),null);return;}
       if(("msg:"+m.from+"/"+m.id).equals(activity.activePlayerKey))VoicePlayback.stopActivePlayer(activity);
       new Thread(()->{
         Exception failure=null;try{e.deleteMessage(m.from,m.id);}catch(Exception error){failure=error;}

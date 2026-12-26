@@ -286,7 +286,7 @@ public class MessengerService extends Service {
     Intent open=new Intent(this,MainActivity.class);
     PendingIntent content=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,MessengerService.class).setAction("OFFLINE"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-    String text=(engine!=null&&engine.directOnly()&&"Online".equals(state)?"Direct connections":state)+" · "+(engine==null?0:engine.pending())+" queued";
+    String text=(engine!=null&&engine.directOnly()&&"Online".equals(state)?"Direct connections":state)+" · "+(engine==null?0:WaitingMessages.count(engine))+" queued";
     // Append call state if active
     CallController cc = callController;
     if (cc != null) {

@@ -11,6 +11,15 @@ def groups(p): return [r[1] for r in p.state() if r[0]=='G']
 def owner_of(p,gid):
     rows=p.command('OWNER\t'+gid)
     return rows[0][1] if rows else None
+def transfer(p,gid,to):
+    # A member holds the group a moment before its acknowledgement reaches the owner, who rightly
+    # refuses until then. Step 5 checks that refusal itself.
+    def done():
+        try:p.command('TRANSFEROWNER\t'+gid+'\t'+to);return True
+        except AssertionError as e:
+            if 'finish joining' not in str(e):raise
+            return False
+    wait_for(done,'Transfer accepted once every member has joined')
 def pending_handoff(p,gid): return p.command('PENDINGHANDOFF\t'+gid)[0][1]=='true'
 def roster(p,gid):
     rows=p.command('ROSTER\t'+gid)
@@ -27,7 +36,7 @@ try:
     # 1) Basic transfer: every member converges (owner field updates everywhere), the old owner's own
     #    departure completes automatically once everyone (not just the new owner) has caught up, and
     #    the new owner can then manage the group (add a fresh member) -- proving real authority moved.
-    a.command('TRANSFEROWNER\t'+gid+'\t'+bid)
+    transfer(a,gid,bid)
     wait_for(lambda:owner_of(b,gid)==bid,'New owner adopts itself as owner')
     wait_for(lambda:owner_of(c,gid)==bid,'Third member converges to the new owner too')
     wait_for(lambda:not pending_handoff(a,gid),'Old owner\'s deferred departure completes once everyone has caught up')

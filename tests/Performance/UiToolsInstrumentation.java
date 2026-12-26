@@ -68,6 +68,9 @@ public final class UiToolsInstrumentation extends Instrumentation {
     add(omar,me,"وصلت الرسالة، شكرا جزيلا لك",12,"Received");add(omar,me,"نلتقي غدا في المكتب الساعة العاشرة إن شاء الله",11,"Received");
     PeerEngine.Group g=new PeerEngine.Group(UUID.randomUUID().toString(),me,"Office team",new String[]{me,sara,omar,lina},1);group=g.id;engine.groups.put(g.id,g);
     for(String to:new String[]{me})add(sara,to,"Lunch at 1 today?",40,"Received").groupId=group;
+    // Waiting: one for a device not verified yet, and a group message one member already has.
+    add(me,sam,"> Sam: Are you there?\nPlease call me when you are back",30,"Queued");
+    PeerEngine.Message team=add(me,sara,"الاجتماع تأجل إلى الغد",25,"Delivered");team.groupId=group;for(String to:new String[]{omar,lina}){PeerEngine.Message copy=team.copy();copy.to=to;copy.status="Queued";engine.messages.add(copy);}
     engine.name="Alex";engine.save();
   }
 
@@ -103,6 +106,7 @@ public final class UiToolsInstrumentation extends Instrumentation {
     ui(()->activity.showChat(group));shot("9-group");
     ui(()->activity.showChat(sam));shot("10-unverified");
     ui(()->{ShareReceiver.waiting=new ShareReceiver.Incoming("Shared text",null);activity.render();});node("Send text to");shot("11-share-picker");back();
+    ui(()->WaitingUi.show(activity));node("To Office team");shot("11a-queued");choose("To Office team");node("can still pass it on");shot("11b-queued-item");while(get(()->!activity.hasWindowFocus()))back();
     ui(()->activity.verifyDevice());ui(()->activity.showPeople());ui(()->activity.createGroup());shot("12-new-group");while(get(()->!activity.hasWindowFocus()))back();
   }
   void type(String value)throws Exception{Bundle text=new Bundle();text.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);
@@ -133,8 +137,27 @@ public final class UiToolsInstrumentation extends Instrumentation {
     // Delete.
     ui(()->activity.showChat(sara));settle();View bubble=get(()->text(activity.feed,"Perfect, thank you!"));View options=get(()->find((View)bubble.getParent(),v->"Message options".contentEquals(v.getContentDescription()==null?"":v.getContentDescription())));
     tap(options,false);choose("Delete for me");shot("16-delete-confirm");choose("DELETE");until(()->text(activity.feed,"Perfect, thank you!")==null&&!engine.retained(mine),"delete for me removes the message",10);
+    queued();ui(()->activity.showChat(sara));settle();
     // Selecting text still works and offers the message menu.
     View words=get(()->text(activity.feed,"Thanks"));tap(words,true);Thread.sleep(600);check(get(()->((TextView)words).hasSelection()),"long-pressing text still selects it");shot("17-text-selection");back();
+  }
+
+  // The count on the people screen opens the list; one message goes back to its chat, the rest go.
+  void queued()throws Exception{
+    ui(()->activity.showPeople());settle();check(get(()->activity.status.getText().toString().contains("2 queued")),"the status line counts messages, not recipients");
+    check(get(()->{
+      WaitingMessages.Item one=null;for(WaitingMessages.Item w:WaitingMessages.list(engine))if(w.conversation.equals(sam))one=w;
+      activity.sendBusy=true;String busy=WaitingUi.problem(activity,one);activity.sendBusy=false;activity.replies.put(sam,"> x: y");String reply=WaitingUi.problem(activity,one);activity.replies.remove(sam);
+      activity.pendingAttachmentUri=android.net.Uri.EMPTY;String file=WaitingUi.problem(activity,one);activity.pendingAttachmentUri=null;
+      return busy.contains("still being prepared")&&reply.contains("unsent reply")&&file.contains("unsent file")&&WaitingUi.problem(activity,one)==null;
+    }),"nothing is taken back into a message box that is in use");
+    tap(get(()->activity.status),false);node("Sam: not verified");node("1 of 3 have it");check(true,"the list says who each message waits for");
+    choose("To Sam");node("Sam has not received it");choose("Take back to edit");
+    until(()->sam.equals(activity.selected)&&activity.composer.getText().toString().equals("Please call me when you are back")&&"> Sam: Are you there?".equals(activity.replies.get(sam))&&WaitingMessages.count(engine)==1,"taking back returns the words and the quote to that chat",10);check(engine.messages(sam).isEmpty(),"and removes the message");shot("16a-taken-back");
+    ui(()->{activity.replies.clear();activity.composer.setText("");activity.showPeople();PeopleListView.openMenu(activity);});choose("Queued messages (1)");choose("Delete all");choose("Delete");until(()->WaitingMessages.count(engine)==0,"deleting all empties the queue",10);node("Nothing is waiting");shot("16b-queue-empty");choose("Close");settle();
+    check(get(()->activity.status.getText().toString().contains("0 queued")&&!activity.status.isClickable()),"an empty queue is not a button");
+    ui(()->{WaitingUi.recovered.put(lina,new String[]{"","kept words"});activity.showChat(lina);});
+    check(get(()->activity.composer.getText().toString().equals("kept words")&&activity.composer.isEnabled()&&WaitingUi.recovered.isEmpty()),"words taken back wait for their chat when the screen was replaced");ui(()->activity.composer.setText(""));
   }
 
   View described(String start){return get(()->find(activity.feed,v->v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith(start)));}

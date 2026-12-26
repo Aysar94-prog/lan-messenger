@@ -92,8 +92,8 @@ public sealed partial class PeerEngine
         return hits.ToArray();
     }
 
-    // Removes one message from this device only. A queued send to anyone who has not received it
-    // yet is cancelled; other devices keep their copies. The id stays hidden so a retransmission
+    // Removes one message from this device only. This device stops sending it, but other devices
+    // keep their copies and group members can pass theirs on. The id stays hidden so a retransmission
     // or a group sync cannot bring it back.
     public void DeleteMessage(string from,string id)
     {

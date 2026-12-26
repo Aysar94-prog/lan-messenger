@@ -165,14 +165,16 @@ final class VoiceUi {
   static void sendVoiceDraftClicked(MainActivity activity, String draftId) {
     PeerEngine e = activity.engine(); if (e == null) return;
     PeerEngine.VoiceDraft draft = e.getVoiceDraft(draftId);
-    String typed = draft != null && activity.selected != null && activity.selected.equals(draft.conversationId) && activity.composer != null ? activity.composer.getText().toString() : "";
+    final String typed = draft != null && activity.selected != null && activity.selected.equals(draft.conversationId) && activity.composer != null ? activity.composer.getText().toString() : "";
     final String quote = draft == null ? null : activity.replies.get(draft.conversationId), caption = MessageText.reply(quote, typed);
     if (caption.length() > MessageText.MAX_LENGTH) { activity.tooLong(caption.length()); return; }
     new Thread(() -> {
       try {
         e.sendVoiceDraft(draftId, caption);
         activity.ui.post(() -> {
-          if (activity.selected != null && activity.composer != null) { activity.composer.setText(""); activity.drafts.remove(activity.selected); }
+          // Clears only the words that were sent: another chat, or text that changed meanwhile, stays.
+          if (draft != null && activity.composer != null && draft.conversationId.equals(activity.selected)) { if (activity.composer.getText().toString().equals(typed)) activity.composer.setText(""); }
+          else if (draft != null && typed.equals(activity.drafts.get(draft.conversationId))) activity.drafts.remove(draft.conversationId);
           if (draft != null) { activity.replySent(draft.conversationId, quote, caption); if (draft.conversationId.equals(activity.selected)) { activity.leaveHistory(); activity.stickToEnd = true; } }
           activity.lastVoicePanel = ""; renderVoicePanel(activity); activity.lastSignature = ""; activity.render();
         });

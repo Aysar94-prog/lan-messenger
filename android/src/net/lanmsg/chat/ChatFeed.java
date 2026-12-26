@@ -28,6 +28,9 @@ final class ChatFeed {
     });
     return area;
   }
+  /** At once, not with fullScroll: that one glides, and a picture that finishes loading on the way
+   *  would find the chat away from its end and leave it there. */
+  static void toEnd(MainActivity activity){activity.scroll.scrollTo(0,activity.feed.getHeight());}
   static boolean atBottom(MainActivity activity){return activity.skipNewest==0&&activity.feed.getHeight()-activity.scroll.getScrollY()-activity.scroll.getHeight()<activity.dp(120);}
   static void updateJump(MainActivity activity){
     if(activity.jumpLatest==null||activity.feed==null)return;boolean bottom=atBottom(activity);if(bottom)activity.unseenBelow=0;
@@ -42,7 +45,7 @@ final class ChatFeed {
     if(activity.selected==null)return;int current=activity.visibleMessageCounts.getOrDefault(activity.selected,FIRST_PAGE);if(activity.lastTotal<=current)return;
     activity.loadingEarlier=true;int previousHeight=activity.feed.getHeight(),at=activity.scroll.getScrollY();boolean fits=previousHeight<=activity.scroll.getHeight();
     activity.visibleMessageCounts.put(activity.selected,current+20);activity.lastSignature="";activity.render();
-    activity.scroll.post(()->{if(fits)activity.scroll.fullScroll(View.FOCUS_DOWN);else activity.scroll.scrollTo(0,Math.max(0,at+activity.feed.getHeight()-previousHeight));activity.loadingEarlier=false;updateJump(activity);
+    activity.scroll.post(()->{if(fits)toEnd(activity);else activity.scroll.scrollTo(0,Math.max(0,at+activity.feed.getHeight()-previousHeight));activity.loadingEarlier=false;updateJump(activity);
       // Short messages can still leave the page smaller than the screen, where nothing could be scrolled.
       if(fits&&activity.feed.getHeight()<=activity.scroll.getHeight())loadEarlier(activity);});
   }
@@ -87,7 +90,7 @@ final class ChatFeed {
       // Cleared only once the scroll happened: a picture finishing meanwhile rebuilds the rows.
       else activity.scroll.post(()->{if(found.getParent()==null)return;activity.focusMessage=null;activity.scroll.scrollTo(0,Math.max(0,found.getTop()-Math.max(0,(activity.scroll.getHeight()-found.getHeight())/2)));updateJump(activity);MessageBody.highlight(activity,found);});
     }else if(bottom&&!activity.loadingEarlier){activity.stickToEnd=true;activity.scroll.post(()->{
-      activity.stickToEnd=false;activity.scroll.fullScroll(View.FOCUS_DOWN);updateJump(activity);
+      activity.stickToEnd=false;toEnd(activity);updateJump(activity);
       if(conversation.equals(activity.selected)&&!activity.loadingEarlier&&activity.feed.getHeight()>0&&activity.feed.getHeight()<=activity.scroll.getHeight())loadEarlier(activity);
     });}
     else activity.scroll.post(()->updateJump(activity));

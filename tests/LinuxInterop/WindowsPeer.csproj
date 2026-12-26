@@ -3,7 +3,7 @@
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="SIPSorcery" Version="10.0.17" />
-    <Compile Include="../../windows/PeerEngine.cs;../../windows/PeerEngine.Calls.cs;../../windows/DeliveryPacing.cs;../../windows/MessageTools.cs;../../windows/Storage.cs;../../windows/SecureIdentity.cs;../../windows/SecureChannel.cs;../../windows/NetworkTimeoutStream.cs;../../windows/Conversations.cs;../../windows/Avatars.cs;../../windows/Transfers.cs;../../windows/DirectDownloads.cs;../../windows/VoiceMessages.cs;../../windows/VoiceDrafts.cs;../../windows/VoiceRecorder.cs;../../windows/VoicePlayer.cs;../../windows/WebRtcCallMedia.cs" Link="Engine/%(Filename)%(Extension)" />
+    <Compile Include="../../windows/PeerEngine.cs;../../windows/PeerEngine.Calls.cs;../../windows/DeliveryPacing.cs;../../windows/MessageTools.cs;../../windows/WaitingMessages.cs;../../windows/Storage.cs;../../windows/SecureIdentity.cs;../../windows/SecureChannel.cs;../../windows/NetworkTimeoutStream.cs;../../windows/Conversations.cs;../../windows/Avatars.cs;../../windows/Transfers.cs;../../windows/DirectDownloads.cs;../../windows/VoiceMessages.cs;../../windows/VoiceDrafts.cs;../../windows/VoiceRecorder.cs;../../windows/VoicePlayer.cs;../../windows/WebRtcCallMedia.cs" Link="Engine/%(Filename)%(Extension)" />
     <Compile Include="../../windows/Call*.cs;../../windows/ICallMedia.cs;../../windows/ICallVideoMedia.cs" Exclude="../../windows/CallView.cs;../../windows/CallRingtone.cs;../../windows/CallVideoNativeBridge.cs;../../windows/CallVideoNativeMedia.cs" Link="Calls/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

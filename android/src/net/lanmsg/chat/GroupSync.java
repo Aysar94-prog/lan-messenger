@@ -205,9 +205,12 @@ final class GroupSync {
     }
     try{
       for(PeerEngine.Message m:offer){
+        boolean mine=m.from.equals(e.id);if(mine&&!WaitingMessages.beginSend(e,m.id,peerId,true))continue;
+        try{
         PeerEngine.write(s,"LM4\tMETA\t"+m.id+"\t"+group+"\t"+m.from+"\t"+PeerEngine.enc(displayName(e,m.from))+"\t"+m.time+"\t"+PeerEngine.enc(m.text)+"\t"+PeerEngine.enc(m.fileName)+"\t"+m.fileSize+"\t"+m.fileHash+"\t"+m.signature);
         // Data moves only after the receiver requests FETCH.
         if(!PeerEngine.read(s).equals("LM4\tRELAYACK\t"+m.id))return;
+        }finally{if(mine)WaitingMessages.endSend(e,m.id,peerId,false);}
       }
       PeerEngine.write(s,"LM4\tSYNCDONE");
     }catch(Exception ignored){}

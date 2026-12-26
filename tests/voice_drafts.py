@@ -61,6 +61,7 @@ try:
     d2 = owner.command('CREATEDRAFT\t' + peer.id + '\tfalse')[0][1]
     record_and_finalize(owner, d2)
     assert owner.command('DRAFTSENDABLE\t' + d2)[0][1] == 'true'
+    peer.stop()  # A deleted contact that is still running announces itself and comes back.
     owner.command('DELETECONV\t' + peer.id)
     assert owner.command('DRAFTSENDABLE\t' + d2)[0][1] == 'false'
     assert draft_state(owner, d2)['state'] == 'Finalized'  # not silently invalidated or retargeted

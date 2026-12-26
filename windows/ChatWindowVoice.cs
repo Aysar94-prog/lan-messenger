@@ -101,8 +101,9 @@ sealed partial class ChatWindow
 
     async void SendVoiceDraftClicked(string draftId)
     {
-        var caption=selected==recordingConversationOf(draftId)?composer.Text:"";
-        try{await engine.SendVoiceDraft(draftId,caption);if(selected!=null){composer.Clear();drafts.Remove(selected);}}
+        var target=recordingConversationOf(draftId);var caption=selected==target?composer.Text:"";
+        // Clears only the words that were sent: another chat, or text that changed meanwhile, stays.
+        try{await engine.SendVoiceDraft(draftId,caption);if(selected==target){if(composer.Text==caption)composer.Clear();}else if(target!=null&&drafts.GetValueOrDefault(target)==caption)drafts.Remove(target);}
         catch(Exception e){if(!IsDisposed)MessageBox.Show(this,e.Message,"Could not send recording");}
         if(!IsDisposed){lastVoicePanel="";RenderVoicePanel();Render();}
     }

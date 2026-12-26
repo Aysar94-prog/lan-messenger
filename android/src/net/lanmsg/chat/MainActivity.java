@@ -422,7 +422,7 @@ public class MainActivity extends Activity {
           if(uri==null)try{e.flush();}catch(Exception ignored){}
         }catch(Exception error){ui.post(()->{sendBusy=false;send.setEnabled(true);refreshSendIcon();if(composer!=null)composer.setEnabled(true);problem(error);});}
       },"lan-send").start();
-    });AttachmentFlow.renderPendingAttachment(this);VoiceUi.renderVoicePanel(this);refreshSendIcon();render();
+    });AttachmentFlow.renderPendingAttachment(this);VoiceUi.renderVoicePanel(this);refreshSendIcon();render();WaitingUi.restore(this);
     // The header is now a single always-compact bar, so keyboard-open only needs to hide the group
     // notice and snap to the latest message — there is no separate button row left to collapse.
     View decor=getWindow().getDecorView();final boolean[] keyboardWasVisible={false};
@@ -430,7 +430,7 @@ public class MainActivity extends Activity {
       Rect visible=new Rect();decor.getWindowVisibleDisplayFrame(visible);int screenHeight=decor.getRootView().getHeight();int keypadHeight=screenHeight-visible.bottom;boolean keyboardVisible=keypadHeight>screenHeight*0.15;
       if(keyboardVisible==keyboardWasVisible[0])return;keyboardWasVisible[0]=keyboardVisible;
       if(noticeHolder[0]!=null)noticeHolder[0].setVisibility(keyboardVisible?View.GONE:View.VISIBLE);
-      if(keyboardVisible&&ChatFeed.atBottom(this))scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+      if(keyboardVisible&&ChatFeed.atBottom(this))scroll.post(()->ChatFeed.toEnd(this));
     };
     decor.getViewTreeObserver().addOnGlobalLayoutListener(keyboardListener);
   }
@@ -463,7 +463,7 @@ public class MainActivity extends Activity {
     if(pendingOpen!=null){String target=pendingOpen;pendingOpen=null;showChat(target);return;}
     if(ShareReceiver.waiting!=null)ui.post(()->ShareReceiver.offer(this));
     if(selected!=null)try{e.markRead(selected);}catch(Exception ignored){}
-    List<PeerEngine.Peer> people=e.peers();Collections.sort(people,(a,b)->a.online()==b.online()?a.name.compareToIgnoreCase(b.name):(a.online()?-1:1));int online=0;if("Online".equals(host.state))for(PeerEngine.Peer p:people)if(p.online())online++;status.setText((host.problem.isEmpty()?(e.directOnly()&&"Online".equals(host.state)?"Direct connections":host.state):host.state+" · "+host.problem)+" · "+online+" online · "+e.pending()+" queued · "+e.name);
+    List<PeerEngine.Peer> people=e.peers();Collections.sort(people,(a,b)->a.online()==b.online()?a.name.compareToIgnoreCase(b.name):(a.online()?-1:1));int online=0;if("Online".equals(host.state))for(PeerEngine.Peer p:people)if(p.online())online++;WaitingUi.status(this,status,(host.problem.isEmpty()?(e.directOnly()&&"Online".equals(host.state)?"Direct connections":host.state):host.state+" · "+host.problem)+" · "+online+" online · ",WaitingMessages.count(e)," · "+e.name);
     if(selected==null&&ownPictureWaiting){showPeople();return;}
     if(selected==null){PeopleListView.render(this,e,people,online);return;}
     PeerEngine.Peer peer=null;for(PeerEngine.Peer p:people)if(p.id.equals(selected))peer=p;PeerEngine.Group group=null;for(PeerEngine.Group g:e.groups())if(g.id.equals(selected))group=g;if(peer==null&&group==null)return;
@@ -988,7 +988,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("Delete app data?")
       .setMessage("Permanently remove every conversation, contact, group and downloaded file on this device. Your profile name and picture are kept. This cannot be undone.")
       .setNegativeButton("Cancel",null)
-       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();MediaCard.forgetAll(this);ConversationPrefs.clear(this);drafts.clear();replies.clear();filterText="";selected=null;showPeople();}catch(Exception error){problem(error);}})
+       .setPositiveButton("Delete",(d,w)->{PeerEngine e=engine();if(e==null)return;try{e.deleteAllData();MediaCard.forgetAll(this);ConversationPrefs.clear(this);drafts.clear();replies.clear();WaitingUi.recovered.clear();filterText="";selected=null;showPeople();}catch(Exception error){problem(error);}})
       .show();
   }
   void showMembers(){

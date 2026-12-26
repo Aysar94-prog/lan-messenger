@@ -31,6 +31,8 @@ final class PeopleListView {
     Button profileItem=menuItem(activity,"Profile");profileItem.setOnClickListener(v->{closeMenu(activity);activity.profile();});panel.addView(profileItem);
     Button themeItem=menuItem(activity,"Theme: "+Theme.NAMES[activity.themeMode]);themeItem.setOnClickListener(v->{closeMenu(activity);Theme.choose(activity);});panel.addView(themeItem);
     Button aboutItem=menuItem(activity,"About");aboutItem.setOnClickListener(v->{closeMenu(activity);activity.showAbout();});panel.addView(aboutItem);
+    PeerEngine queueEngine=activity.engine();int queued=queueEngine==null?0:WaitingMessages.count(queueEngine);
+    Button queuedItem=menuItem(activity,queued>0?"Queued messages ("+queued+")":"Queued messages");queuedItem.setOnClickListener(v->{closeMenu(activity);WaitingUi.show(activity);});panel.addView(queuedItem);
     Button masters=menuItem(activity,"Masters");masters.setOnClickListener(v->{closeMenu(activity);activity.showPermissionDevices(true);});panel.addView(masters);
     Button slave=menuItem(activity,"Slave");slave.setOnClickListener(v->{closeMenu(activity);activity.showPermissionDevices(false);});panel.addView(slave);
     Button direct=menuItem(activity,"Direct connections");direct.setOnClickListener(v->{closeMenu(activity);DirectConnectionUi.show(activity);});panel.addView(direct);

@@ -7,8 +7,8 @@ static class MessageToolsCheck
 {
  const BindingFlags Flags=BindingFlags.NonPublic|BindingFlags.Instance;
  static int passed;
- static void Check(bool value,string label){if(!value)throw new Exception("FAIL: "+label);passed++;}
- static async Task Until(Func<bool> condition,string label,int seconds=20){var end=DateTime.UtcNow.AddSeconds(seconds);while(!condition()){if(DateTime.UtcNow>end)throw new TimeoutException("FAIL: "+label);await Task.Delay(50);}passed++;}
+ static void Check(bool value,string label){if(!value)throw new Exception("FAIL: "+label);Interlocked.Increment(ref passed);}
+ static async Task Until(Func<bool> condition,string label,int seconds=20){var end=DateTime.UtcNow.AddSeconds(seconds);while(!condition()){if(DateTime.UtcNow>end)throw new TimeoutException("FAIL: "+label);await Task.Delay(50);}Interlocked.Increment(ref passed);}
  static List<PeerEngine.Message> Store(PeerEngine e)=>(List<PeerEngine.Message>)typeof(PeerEngine).GetField("messages",Flags)!.GetValue(e)!;
  static HashSet<string> Hidden(PeerEngine e)=>(HashSet<string>)typeof(PeerEngine).GetField("hidden",Flags)!.GetValue(e)!;
  static string AttachmentPath(PeerEngine e,PeerEngine.Message m)=>(string)typeof(PeerEngine).GetMethod("AttachmentPath",Flags)!.Invoke(e,[m])!;
@@ -17,7 +17,7 @@ static class MessageToolsCheck
  public static async Task Run(string output)
  {
   var root=Path.GetFullPath(Path.Combine(output,"message-tools-"+Guid.NewGuid().ToString("N")));
-  Pacing();Rules();LocalState(Path.Combine(root,"local"));await Network(Path.Combine(root,"net"));
+  Pacing();Rules();LocalState(Path.Combine(root,"local"));Waiting(Path.Combine(root,"waiting"));await Task.WhenAll(Task.Run(()=>Network(Path.Combine(root,"net"))),Task.Run(()=>TakeBack(Path.Combine(root,"back"))));
   Console.WriteLine($"PASS|message-tools|{passed} checks");
  }
  static void Pacing()
@@ -51,7 +51,7 @@ static class MessageToolsCheck
   var today=new DateTime(2026,1,1,9,0,0);
   Check(MessageText.DayLabel(today,today)=="Today"&&MessageText.DayLabel(new(2025,12,31,23,59,0),today)=="Yesterday"&&MessageText.DayLabel(new(2025,12,30),today)=="Dec 30, 2025","day labels cross a year boundary");
  }
- sealed class FailingProtector(string root):IStorageProtector{readonly TestProtector inner=new(root);public bool Fail;public byte[] Protect(byte[] d)=>Fail?throw new IOException("Injected save failure"):inner.Protect(d);public byte[] Unprotect(byte[] d)=>inner.Unprotect(d);}
+ sealed class FailingProtector(string root):IStorageProtector{readonly TestProtector inner=new(root);public bool Fail;public Action? During;public byte[] Protect(byte[] d){During?.Invoke();return Fail?throw new IOException("Injected save failure"):inner.Protect(d);}public byte[] Unprotect(byte[] d)=>inner.Unprotect(d);}
  static void LocalState(string root)
  {
   string peer=Guid.NewGuid().ToString(),group=Guid.NewGuid().ToString();var protector=new FailingProtector(root);
@@ -80,6 +80,76 @@ static class MessageToolsCheck
    Check(!text.Contains("M\t"+target.Id)&&text.Contains("H\t"+peer+"/"+target.Id),name+" no longer holds the deleted message");
   }
   using var again=new PeerEngine(root,"x",protector);Check(again.Messages(peer).All(m=>m.Id!=target.Id)&&Hidden(again).Contains(peer+"/"+target.Id),"delete survives restart");
+ }
+  static T Private<T>(PeerEngine e,string method,params object?[] values)=>(T)typeof(PeerEngine).GetMethod(method,Flags)!.Invoke(e,values)!;
+ static void Refused(Action action,string words,string label){try{action();}catch(IOException e){Check(e.Message.Contains(words),label+", said: "+e.Message);return;}throw new Exception("FAIL: "+label);}
+ // Who a message waits for and why, and taking it back, including around a send in progress.
+ static void Waiting(string root)
+ {
+  var protector=new FailingProtector(root);string sara=Guid.NewGuid().ToString(),omar=Guid.NewGuid().ToString(),lina=Guid.NewGuid().ToString(),gone=Guid.NewGuid().ToString(),group=Guid.NewGuid().ToString();
+  using var e=new PeerEngine(root,"Local",protector);var store=Store(e);
+  var peers=(Dictionary<string,PeerEngine.Peer>)typeof(PeerEngine).GetField("peers",Flags)!.GetValue(e)!;var groups=(Dictionary<string,PeerEngine.Group>)typeof(PeerEngine).GetField("groups",Flags)!.GetValue(e)!;
+  peers[sara]=new(sara,"Sara","127.0.0.9",9,0,"f","f");peers[omar]=new(omar,"Omar","127.0.0.9",9,0,"f","");peers[lina]=new(lina,"Lina","127.0.0.9",9,0,"new","old");
+  groups[group]=new(group,e.Id,"Team",[e.Id,sara,omar,lina]);
+  var one=Text(e.Id,sara,"> Sara: hi\nmy answer",status:"Queued");var shared=Text(e.Id,sara,"to the team",group,"Delivered") with{Time=one.Time+5};var old=Text(e.Id,gone,"long ago",status:"Queued") with{Time=1700000000000};
+  store.AddRange([old,one,shared,shared with{To=omar,Status="Queued"},shared with{To=lina,Status="Queued"},shared with{To=gone,Status="Queued"},Text(sara,e.Id,"incoming",status:"Received"),Text(e.Id,sara,"done",status:"Delivered")]);e.Rename("Local");
+  var list=e.WaitingMessages();Check(list.Select(w=>w.Message.Id).SequenceEqual([shared.Id,one.Id,old.Id])&&e.WaitingCount==3&&e.Pending==5,"one entry per message, newest first");
+  Check(list[0].Name=="Team"&&list[0].Conversation==group&&list[0].Reached==1&&list[0].Waiting.Select(w=>w.Name+":"+w.Reason).SequenceEqual(["Omar:NotVerified","Lina:KeyChanged","Device "+gone[..8]+":NotAContact"]),"a group entry names who is still missing and why");
+  Check(list[0].Detail.StartsWith("1 of 4 have it. Waiting for Omar (not verified), Lina (")&&list[0].Attention&&list[0].Consequence.Contains("can still pass it on"),"a partly delivered group message says it cannot be recalled");
+  Check(list[1].Detail=="Sara: this device is offline"&&!list[1].Attention&&list[1].Consequence=="Sara has not received it and will not get it.","a one-to-one entry says why it waits");
+  Check(list[2].Waiting[0].Reason==WaitReason.NotAContact&&list[2].Message.Time==1700000000000,"an old message to a removed contact is still listed");
+  peers[gone]=new(gone,"Sara","127.0.0.9",9,0);Check(e.WaitingMessages()[1].Name=="Sara · "+sara[..8]&&e.WaitingMessages()[2].Name=="Sara · "+gone[..8],"two contacts with one name can be told apart");peers.Remove(gone);
+  // A send in progress wins; one that was cut off leaves a doubt behind.
+  Check(Private<bool>(e,"BeginSend",one.Id,sara,false)&&e.Waiting(one.Id)!.Sending,"a send in progress is shown");
+  Refused(()=>e.CancelWaiting(one.Id),"being sent right now","a message on its way out is not taken back");Check(e.WaitingCount==3,"and stays in the list");
+  typeof(PeerEngine).GetMethod("EndSend",Flags)!.Invoke(e,[one.Id,sara,false]);Check(e.Waiting(one.Id) is {Unconfirmed:true,Sending:false} cut&&cut.Consequence.Contains("may already have it"),"a cut-off send is reported as uncertain");
+  // While the removal is being written, a delivery thread must not claim the message.
+  bool? claimed=null;protector.During=()=>{protector.During=null;var t=new Thread(()=>claimed=Private<bool>(e,"BeginSend",one.Id,sara,false));t.Start();t.Join(5000);};
+  e.CancelWaiting(one.Id);Check(claimed==false&&e.Waiting(one.Id)==null&&Hidden(e).Contains(e.Id+"/"+one.Id),"a delivery cannot start while a message is being taken back");
+  Refused(()=>e.CancelWaiting(one.Id),"no longer waiting","taking back twice is refused");Refused(()=>e.CancelWaiting(store[^1].Id),"no longer waiting","a delivered message cannot be taken back");
+  protector.Fail=true;try{Refused(()=>e.CancelWaiting(old.Id),"Injected","a failed save is reported");}finally{protector.Fail=false;}
+  Check(e.Waiting(old.Id)!=null&&Private<bool>(e,"BeginSend",old.Id,gone,false),"and leaves the message waiting and sendable");typeof(PeerEngine).GetMethod("EndSend",Flags)!.Invoke(e,[old.Id,gone,true]);
+  int writes=0;protector.During=()=>{if(++writes==2)throw new System.Security.Cryptography.CryptographicException("Injected encryption failure");};
+  var warning=e.CancelWaiting(shared.Id);protector.During=null;Check(writes==2&&warning?.Contains("backup copy")==true&&e.Waiting(shared.Id)==null,"a message that is gone is not reported as still waiting when only the backup failed");
+  Check(Private<bool>(e,"BeginSend",old.Id,gone,false),"a send starts");var ending=Task.Run(async()=>{await Task.Delay(200);typeof(PeerEngine).GetMethod("EndSend",Flags)!.Invoke(e,[old.Id,gone,false]);});
+  Check(e.CancelWaiting(old.Id)==null&&ending.IsCompleted,"taking back waits for a send that is about to end");Check(e.WaitingMessages().Length==0&&e.Pending==0&&e.WaitingCount==0,"nothing is left waiting");
+  var later=Text(e.Id,sara,"before the restart",status:"Queued");store.Add(later);var team=Text(e.Id,sara,"team before the restart",group,"Queued");store.Add(team);e.Rename("Local");e.Dispose();
+  using var again=new PeerEngine(root,"x",protector);Check(again.Waiting(later.Id)!.Consequence.StartsWith("Sara has not confirmed receiving it, but it may already")&&again.Waiting(team.Id)!.Consequence.StartsWith("Nobody in the group has confirmed"),"after a restart the app no longer claims to know that nothing arrived");
+ }
+ // Real devices: what was taken back never arrives, and what one member already had still spreads.
+ static async Task TakeBack(string root)
+ {
+  PeerEngine Make(string name)=>new(Path.Combine(root,name),name,new TestProtector(Path.Combine(root,name)));
+  using var a=Make("a");using var b=Make("b");var c=Make("c");
+  try{
+   a.Start("127.0.0.33",46994,46993);b.Start("127.0.0.34",46994,46993);c.Start("127.0.0.35",46994,46993);
+   var all=new[]{a,b,c};string At(PeerEngine e)=>"127.0.0."+(33+Array.IndexOf(all,e))+":46994";
+   foreach(var x in all)foreach(var y in all)if(x!=y)await x.AddAddress(At(y));
+   foreach(var x in all)foreach(var y in all)if(x!=y)x.Verify(y.Id,x.PairingCode(y.Id));
+   var group=a.CreateGroup("Team",[b.Id,c.Id]);await Until(()=>b.Groups.Length==1&&c.Groups.Length==1,"the group reaches everyone");
+   c.GoOffline();a.Queue(c.Id,"taken back");a.Queue(c.Id,"kept");a.Queue(group,"half delivered");
+   await Until(()=>a.WaitingMessages().FirstOrDefault(w=>w.Group) is {Reached:1}&&b.Messages(group).Length==1,"one member receives the group message");
+   var waiting=a.WaitingMessages();Check(waiting.Length==3&&waiting.All(w=>w.Waiting.Single().Id==c.Id),"everything waits for the absent device");
+   // A member asking for what it is missing also counts as a send in progress, for a moment.
+   foreach(var w in waiting.Where(w=>w.Message.Text!="kept"))for(int i=0;;i++)try{a.CancelWaiting(w.Message.Id);break;}catch(IOException busy)when(i<100&&busy.Message.Contains("right now")){await Task.Delay(100);}
+   c.Start("127.0.0.35",46994,46993);await Until(()=>c.Messages(a.Id).Any(m=>m.Text=="kept"),"the rest is still delivered",30);
+   Check(c.Messages(a.Id).All(m=>m.Text!="taken back"),"a message taken back never arrives");
+   await Until(()=>c.Messages(group).Any(m=>m.Text=="half delivered"),"a member who had the group message passes it on, as the app warns",60);
+   // C holds "kept" a moment before its confirmation is stored here.
+   await Until(()=>a.WaitingCount==0,"what arrived leaves the list, saw "+string.Join(" / ",a.WaitingMessages().Select(w=>w.Message.Text+": "+w.Detail)),10);
+   Check(a.Messages(group).Length==0,"a message taken back does not return to the sender");Check(c.Messages(a.Id).All(m=>m.Text!="taken back"),"and has still not reached the other device");
+   // C has left the group but the owner is away, so B still writes to it there and C refuses.
+   a.GoOffline();c.DeleteConversation(group);b.Queue(group,"refused by C");b.Queue(c.Id,"direct after a refused one");
+   await Until(()=>c.Messages(b.Id).Any(m=>m.Text=="direct after a refused one"),"a refused group message does not hold back direct ones",15);
+   await Until(()=>b.WaitingMessages().Any(m=>m.Message.Text=="refused by C"&&m.Waiting.Any(w=>w.Id==c.Id&&w.Reason==WaitReason.Refused)),"and the list says it was not accepted",10);
+   // A long queue for a group the other side left must not cost one connection per message.
+   var refused=(Dictionary<(string Id,string To),long>)typeof(PeerEngine).GetField("refused",Flags)!.GetValue(b)!;int before=refused.Count;long passes=b.DeliveryPasses;
+   for(int i=0;i<8;i++)b.Queue(group,"refused too "+i);b.Queue(c.Id,"direct after many");await Until(()=>c.Messages(b.Id).Any(m=>m.Text=="direct after many"),"direct messages pass a long refused queue",15);
+   int added=refused.Count-before;Check(added<=b.DeliveryPasses-passes,"one refusal per group in each pass, saw "+added+" in "+(b.DeliveryPasses-passes));
+   // Every refused message gets its turn again, not only the first one.
+   var gate=typeof(PeerEngine).GetField("gate",Flags)!.GetValue(b)!;Dictionary<(string Id,string To),long> first;lock(gate)first=new(refused);await Until(()=>{lock(gate)return first.Keys.All(k=>refused.GetValueOrDefault(k)>first[k]);},"refused messages take turns",60);
+   c.Revoke(b.Id);b.Queue(c.Id,"not verified back");await Until(()=>b.WaitingMessages().Any(w=>w.Message.Text=="not verified back"&&w.Waiting[0].Reason==WaitReason.NotVerifiedByThem),"a contact who has not verified this device is named as the cause",10);
+  }finally{c.Dispose();}
  }
  static async Task Network(string root)
  {

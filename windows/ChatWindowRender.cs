@@ -18,9 +18,10 @@ sealed partial class ChatWindow
     void RenderCore()
     {
         if(selected!=null&&Visible&&WindowState!=FormWindowState.Minimized)try{engine.MarkRead(selected);}catch{}
-        var peers=engine.Peers;var groups=engine.Groups;int nearby=engine.Running?peers.Count(p=>p.Online):0,queued=engine.Pending;
+        var peers=engine.Peers;var groups=engine.Groups;int nearby=engine.Running?peers.Count(p=>p.Online):0,queued=engine.WaitingCount;
         Set(status,sendBusy&&pendingAttachmentPath!=null?"Preparing file…":engine.NetworkState+(connectionProblem.Length>0?" · "+connectionProblem+" · Retry online":engine.Running?$" · {nearby} nearby":"")+(queued>0?$" · {queued} queued":""));
-        var statusColor=connectionProblem.Length>0?Theme.Danger:Theme.Muted;if(status.ForeColor!=statusColor)status.ForeColor=statusColor;if(tips.GetToolTip(status)!=status.Text)tips.SetToolTip(status,status.Text);
+        var statusColor=connectionProblem.Length>0?Theme.Danger:Theme.Muted;if(status.ForeColor!=statusColor)status.ForeColor=statusColor;var tip=queued>0?status.Text+"\nClick to see who the queued messages are for":status.Text;if(tips.GetToolTip(status)!=tip)tips.SetToolTip(status,tip);
+        var hand=queued>0?Cursors.Hand:Cursors.Default;if(status.Cursor!=hand)status.Cursor=hand;
         var action=!requestedOnline?"Go online":!engine.Running?"Retry online":callSettings!=null&&!callSettings.AllowIncomingCalls?"Messages only":"Go offline";
         Set(connection,action);trayConnection.Text=action;connection.Primary=!engine.Running;
         Set(ownName,engine.Name);scan.Enabled=add.Enabled=engine.Running;

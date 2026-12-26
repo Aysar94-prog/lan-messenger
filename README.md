@@ -1,11 +1,11 @@
-# LAN Messenger — Android 3.2 / Windows 3.2 / Linux 3.1.0
+# LAN Messenger — Android 3.3 / Windows 3.3 / Linux 3.1.0
 
 Linux Mint now has a native Linux x64 client, packaged as a self-contained `.deb`
 and portable archive. Linux 3.1.0 was installed and tested on a physical Linux Mint
 22.3 XFCE mini PC. See [Linux setup](linux/README.md) and [Linux verification/status](linux/STATUS.md)
 for supported features, exact test evidence and camera/interop acceptance limits.
 
-Current local releases are **Android 3.2** (versionCode 109) and **Windows 3.2** (self-contained x64 portable), with a new Windows window, dark themes, reply, forward and search. Packages, release notes and SHA256SUMS-3.2.txt are in sibling outputs/new/LAN-Messenger-3.2; earlier releases are in outputs/old. See RELEASE-NOTES-3.2.md and PROJECT_STATUS.md for verification and acceptance limits.
+Current local releases are **Android 3.3** (versionCode 110) and **Windows 3.3** (self-contained x64 portable), with a list of queued messages that can be taken back or deleted, and a fix for messages held back by one that was refused. Packages, release notes and SHA256SUMS-3.3.txt are in sibling outputs/new/LAN-Messenger-3.3; earlier releases are in outputs/old. See RELEASE-NOTES-3.3.md and PROJECT_STATUS.md for verification and acceptance limits.
 
 ## Historical release notes
 Current releases are **Android 2.2.1** (versionCode 28) and **Windows 2.1.0**. The platforms release independently; see [PROJECT_STATUS.md](PROJECT_STATUS.md) for the actual per-feature comparison. Android 2.2.1 APK automated verification passed, but device acceptance remains pending. Android 2.2's headline addition is Voice Messages (Phase 1, in source — platform-local only, not yet interoperability-tested with the Windows side); see [PROJECT_STATUS.md](PROJECT_STATUS.md)'s Feature comparison for the current state on both platforms. 2.2.1 is a same-day fix for a real bug found via device testing of 2.2.0: the voice Send/Save button could lay out off-screen with no way to scroll to it.
