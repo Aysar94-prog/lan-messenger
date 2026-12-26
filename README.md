@@ -1,11 +1,11 @@
-# LAN Messenger — Android 3.3.2 / Windows 3.3.3 / Linux 3.3.3
+# LAN Messenger — Android 3.3.4 / Windows 3.3.4 / Linux 3.3.4
 
 Linux Mint now has a native Linux x64 client, packaged as a self-contained `.deb`
 and portable archive. Linux 3.1.0 was installed and tested on a physical Linux Mint
-22.3 XFCE mini PC; Linux 3.3.3 is built and packaged but has not been run on Linux yet. See [Linux setup](linux/README.md) and [Linux verification/status](linux/STATUS.md)
+22.3 XFCE mini PC; Linux 3.3.4 is built and packaged but has not been run on Linux yet. See [Linux setup](linux/README.md) and [Linux verification/status](linux/STATUS.md)
 for supported features, exact test evidence and camera/interop acceptance limits.
 
-Current local releases are **Android 3.3.2** (versionCode 112) and **Windows 3.3.3** (self-contained x64 portable), which keeps the place in a chat when the window changes width. Packages, release notes and SHA256SUMS-3.3.3.txt are in sibling outputs/new/LAN-Messenger-3.3.3, with the unchanged Android 3.3.2 APK; earlier releases are in outputs/old. See RELEASE-NOTES-3.3.3.md and PROJECT_STATUS.md for verification and acceptance limits.
+Current local releases are **Android 3.3.4** (versionCode 113), **Windows 3.3.4** (self-contained x64 portable) and **Linux 3.3.4**, which fix the seven most serious findings of the review of 3.3.3. Packages, release notes and checksums are in sibling outputs/new/LAN-Messenger-3.3.4 and outputs/new/LAN-Messenger-Linux-3.3.4; earlier releases are in outputs/old. See RELEASE-NOTES-3.3.4.md, RELEASE-NOTES-LINUX-3.3.4.md and PROJECT_STATUS.md for verification and acceptance limits.
 
 ## Historical release notes
 Current releases are **Android 2.2.1** (versionCode 28) and **Windows 2.1.0**. The platforms release independently; see [PROJECT_STATUS.md](PROJECT_STATUS.md) for the actual per-feature comparison. Android 2.2.1 APK automated verification passed, but device acceptance remains pending. Android 2.2's headline addition is Voice Messages (Phase 1, in source — platform-local only, not yet interoperability-tested with the Windows side); see [PROJECT_STATUS.md](PROJECT_STATUS.md)'s Feature comparison for the current state on both platforms. 2.2.1 is a same-day fix for a real bug found via device testing of 2.2.0: the voice Send/Save button could lay out off-screen with no way to scroll to it.

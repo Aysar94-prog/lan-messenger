@@ -1,7 +1,12 @@
-2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+2026-12-27 +02:00 Claude — RELEASE 3.3.4 WINDOWS, ANDROID AND LINUX: THE SEVEN HIGH REVIEW FINDINGS FIXED.
+Built and packaged on Windows, checked there (window 30, self-test 29 up to the sound step, packages 22). NOT run on Linux
+at all, and not installed on the mini PC. Output: ../outputs/new/LAN-Messenger-Linux-3.3.4; 3.3.3 is in ../outputs/old.
+What was fixed: the entry below. Verification, limits, outputs and commands: first entry of PROJECT_STATUS.md. Not pushed.
+
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. RELEASED IN 3.3.4, ABOVE.
 Here: voice drafts are sent; each chat keeps its own unsent words; and the shared engine's fixes: nothing is sent after
 its chat was cleared, Resume leaves a replaced file alone, a group without other members refuses messages, group
-catch-up works with a long history. Checked with the real window on Windows, not on Linux. The built 3.3.3 packages
+catch-up works with a long history. Checked with the real window on Windows, not on Linux. The 3.3.3 packages
 do not have this.
 Checks, evidence and what was not run: first entry of PROJECT_STATUS.md. Findings: REVIEW-3.3.3-FINDINGS.md.
 

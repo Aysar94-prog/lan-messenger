@@ -12,7 +12,7 @@ source only. "Not confirmed" means Astra's claim, not checked far enough by Clau
 
 Of 42 findings, the 7 High ones are fixed (first table). The 25 Medium and 10 Low ones are open; the user chose to leave them.
 
-## Fixed after 3.3.3, not released yet
+## Fixed in 3.3.4
 
 All seven High findings. Each has a check that failed on the code of 3.3.3 and passes now.
 

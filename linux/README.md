@@ -1,15 +1,15 @@
-# LAN Messenger for Linux Mint — 3.3.3
+# LAN Messenger for Linux Mint — 3.3.4
 
-Native Linux desktop client, built from the LAN Messenger 3.3.3 engine. Primary target:
-Linux Mint 22.x x64. The first release, 3.1.0, was tested on Linux Mint 22.3 XFCE/X11; 3.3.3 was built on
-Windows and has not run on Linux yet. See RELEASE-NOTES-LINUX-3.3.3.md and `linux/STATUS.md`.
+Native Linux desktop client, built from the LAN Messenger 3.3.4 engine. Primary target:
+Linux Mint 22.x x64. The first release, 3.1.0, was tested on Linux Mint 22.3 XFCE/X11; 3.3.4 was built on
+Windows and has not run on Linux yet. See RELEASE-NOTES-LINUX-3.3.4.md and `linux/STATUS.md`.
 
 ## Install
 
 Install the supplied package from the folder containing it:
 
 ```sh
-sudo apt install ./lan-messenger_3.3.3_amd64.deb
+sudo apt install ./lan-messenger_3.3.4_amd64.deb
 ```
 
 Quit the running app first when you update. Your identity, history and keyring entry stay as they are.

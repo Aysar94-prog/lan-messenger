@@ -1,4 +1,25 @@
-2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. NOT RELEASED, NOT PUSHED.
+2026-12-27 +02:00 Claude — RELEASE 3.3.4 WINDOWS, ANDROID AND LINUX: THE SEVEN HIGH REVIEW FINDINGS FIXED.
+Implemented: the fixes of the entry below, released on all three platforms. Android versionCode 113; there is no Android
+3.3.3. Nothing else changed in the apps.
+Verified on 3.3.4: 21 two-engine suites, with the engines of 3.3.3 (Windows) and 3.3.2 (Android) as the older side;
+SafetyCheck 30 (C#) and 30 (Java); message tools 123 and 119; handshake security 11; summaries; storage; call video 359;
+voice and small checks; on the shipped Windows assembly the UI full test, gallery 127, call window 11 and 12, folder
+sending 39; every file of the Windows ZIP against its checksum; Android UI tools 91 on the API 36 emulator, and 3.3.4 installed over 3.3.2 there and opened (empty profile);
+APK signer the same as 3.3.2; Linux window 30 and self-test 29 on Windows, up to the sound step; Linux packages 22.
+Skipped: one Windows UI step, because the user's own app held port 43872. The packaged LanMessenger.exe itself was
+not started, because it would have raised the user's running app instead.
+Not run: a real call or camera, a physical phone, a second Windows computer, Linux itself (no start, keyring, sound,
+notifications or installation there).
+Not installed anywhere and not pushed. The user's running app and its data were not touched.
+Outputs: ../outputs/new/LAN-Messenger-3.3.4 (Windows and Android) and ../outputs/new/LAN-Messenger-Linux-3.3.4. Linux 3.3.3 is in
+../outputs/old. Windows 3.3.3 is still in ../outputs/new because the user is running the app from that folder: move it
+to ../outputs/old once closed.
+Evidence: ../outputs/.build/suites-3.3.4, ui-tools-3.3.4 and linux-release-3.3.4.
+Open: 25 Medium and 10 Low findings in REVIEW-3.3.3-FINDINGS.md.
+Commands: as for the entry below and 3.3; next time LANMSG_OLD_CSHARP and LANMSG_OLD_JAVA are
+../outputs/.build/suites-3.3.4/csharp/CsharpHarness.dll and ../outputs/.build/suites-3.3.4/java.
+Next, on the user's word: installing or trying 3.3.4, the push, or the Medium findings.
+2026-12-26 +02:00 Claude — THE SEVEN HIGH REVIEW FINDINGS ARE FIXED IN THE SOURCE. RELEASED IN 3.3.4, ABOVE.
 Implemented (REVIEW-3.3.3-FINDINGS.md, first table): closing the Windows call window ends the call (U1); nothing is
 sent after its chat was cleared (U2); a paused download never writes over a replaced file, Android too (E2); sending
 to a group without other members is refused (E4); group catch-up with a long history (E6/L3); Linux sends voice

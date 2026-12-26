@@ -21,7 +21,7 @@ static class Program
 }
 sealed partial class ChatWindow : Form
 {
-    public const string AppVersion="3.3.3";
+    public const string AppVersion="3.3.4";
     readonly PeerEngine engine;
     readonly NotifyIcon tray=new(){Icon=SystemIcons.Information,Text="LAN Messenger",Visible=true};
     readonly ToolTip tips=new();
